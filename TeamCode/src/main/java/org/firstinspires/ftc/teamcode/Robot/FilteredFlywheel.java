@@ -71,6 +71,7 @@ public class FilteredFlywheel
 
     public static double OBSERVER_POLE_1 = 0.45;
     public static double OBSERVER_POLE_2 = 0.55;
+    private static final double PID_RESET_RPM_CHANGE = 100.0;
     private double A11;
     private double A12;
     private double B1;
@@ -81,6 +82,7 @@ public class FilteredFlywheel
     {
         telemetry = telem;
         rpmController = new PIDController(P, I, D);
+        rpmController.reset();
 
         launcher = hwMap.get(DcMotorEx.class, motorName);
         launcher.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -111,6 +113,21 @@ public class FilteredFlywheel
      */
     public void setTargetRpm(double rpm)
     {
+        // Only reset if we were previously IDLE or changing targets drastically
+        if (currentState == State.IDLE || Math.abs(targetRpm - rpm) > PID_RESET_RPM_CHANGE)
+        {
+            if (rpmController != null)
+            {
+                rpmController.reset();
+            }
+            // Also good to reset the filter state so it syncs up cleanly
+            if ( currentState ==  State.IDLE )
+            {
+                filterInitialized = false;
+                estimatedDisturbance = 0.0;
+            }
+        }
+
 //        targetRpm = Range.clip(rpm * FLYWHEEL_RATIO, MIN_SHOOTER_RPM * FLYWHEEL_RATIO, MAX_SHOOTER_RPM * FLYWHEEL_RATIO);
         targetRpm = rpm;
         currentState = State.CONTROLLING_SPEED;
@@ -132,6 +149,10 @@ public class FilteredFlywheel
         filteredRpm = 0;
         currentRpm = 0;
         appliedPower = 0;
+        if (rpmController != null)
+        {
+            rpmController.reset();
+        }
     }
     public double getCurrentRpm()
     {
@@ -169,6 +190,7 @@ public class FilteredFlywheel
         double measuredAccel = (measuredRpm - lastRPM) / LoopTime.LOOP_TIME;
 
         currentRpm = updateRpmFilter(measuredRpm);
+//        currentRpm = measuredRpm;
 
         switch (currentState)
         {
@@ -250,8 +272,13 @@ public class FilteredFlywheel
         //----------------------------------------
         // Update observer parameters (Dashboard tuning)
         //----------------------------------------
-        updateObserverParameters();
-
+        if (!updateObserverParameters())
+        {
+            filteredRpm = measuredRpm;
+            estimatedDisturbance = 0.0;
+            return filteredRpm;
+        }
+        
         //----------------------------------------
         // Prediction
         //----------------------------------------
@@ -272,20 +299,45 @@ public class FilteredFlywheel
         return filteredRpm;
     }
 
-    private void updateObserverParameters()
+    private boolean updateObserverParameters()
     {
         double dt = LoopTime.LOOP_TIME;
+
+        if (!Double.isFinite(dt) || dt <= 1e-4 ||
+                !Double.isFinite(K_DRAG) || K_DRAG <= 0 ||
+                !Double.isFinite(K_POWER) ||
+                !Double.isFinite(OBSERVER_POLE_1) ||
+                !Double.isFinite(OBSERVER_POLE_2))
+        {
+            return false;
+        }
 
         A11 = Math.exp(-K_DRAG * dt);
         A12 = (1.0 - A11) / K_DRAG;
         B1  = K_POWER * A12;
 
+        if (!Double.isFinite(A11) ||
+                !Double.isFinite(A12) || Math.abs(A12) < 1e-9 ||
+                !Double.isFinite(B1))
+        {
+            return false;
+        }
+
         // Observer poles (Dashboard tunable)
         double p1 = OBSERVER_POLE_1;
         double p2 = OBSERVER_POLE_2;
 
+        // These are discrete-time observer poles; keep them inside the unit circle.
+        if (Math.abs(p1) >= 1.0 || Math.abs(p2) >= 1.0)
+        {
+            return false;
+        }
+
         L1 = A11 + 1.0 - (p1 + p2);
-        L2 = ((1.0 - L1) * A11 - p1 * p2) / A12;
+        L2 = (p1 * p2 - A11 + L1) / A12;
+
+        return Double.isFinite(L1) && Double.isFinite(L2);
+
     }
     private double getRPM()
     {
