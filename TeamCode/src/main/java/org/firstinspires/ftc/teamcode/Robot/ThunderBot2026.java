@@ -181,7 +181,7 @@ public class ThunderBot2026
         TransferFacade.State state = indexer.getCurrentState();
 
         updateTimer.reset();
-        led.update(inZone, indexer.isOverridden(), seconds, lastBallState, isIndexerFull, isIntakeFull, state);
+//        led.update(inZone, indexer.isOverridden(), seconds, lastBallState, isIndexerFull, isIntakeFull, state);
         double ledUpdateTime = updateTimer.seconds();
 
         if (indexer.getCurrentState() == TransferFacade.State.MOVING)

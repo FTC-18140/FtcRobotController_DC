@@ -69,8 +69,8 @@ public class FilteredFlywheel
     public static double K_DRAG = 1.0/0.41;
     public static double K_POWER = 5725.0;
 
-    public static double OBSERVER_POLE_1 = 0.45;
-    public static double OBSERVER_POLE_2 = 0.55;
+    public static double OBSERVER_POLE_1 = 0.7;
+    public static double OBSERVER_POLE_2 = 0.8;
     private static final double PID_RESET_RPM_CHANGE = 100.0;
     private double A11;
     private double A12;
