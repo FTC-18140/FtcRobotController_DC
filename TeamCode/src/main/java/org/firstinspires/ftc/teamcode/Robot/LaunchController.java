@@ -7,13 +7,29 @@ import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 
-public class LaunchController
+public class LaunchController implements BufferedDataLoggable
 {
     TurretController turretController = null;
     public FlywheelController flywheelController = null;
 
     Telemetry telemetry = null;
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        turretController.registerLogFields(logger);
+        flywheelController.registerLogFields(logger);
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        turretController.logData(logger);
+        flywheelController.logData(logger);
+    }
 
     public void init(HardwareMap hwMap, Telemetry telem, Pose2d pose)
     {

@@ -8,7 +8,11 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import java.io.File;
+import java.io.IOException;
+
 import org.firstinspires.ftc.teamcode.Robot.ThunderBot2026;
+import org.firstinspires.ftc.teamcode.Robot.TransferFacade;
 import org.firstinspires.ftc.teamcode.Utilities.TBDGamepad;
 
 @Config
@@ -31,6 +35,11 @@ public abstract class Teleop_Base extends OpMode
     ElapsedTime loopTimer = new ElapsedTime( ElapsedTime.Resolution.MILLISECONDS);
 
     public static double STEP_CHANGE = 8;
+
+    private boolean loggingActive = false;
+    private boolean launchDone = true;
+    private boolean loggingReady = true;
+
 
     /**
      * Performs hardware mapping, initializes robot subsystems,
@@ -61,6 +70,20 @@ public abstract class Teleop_Base extends OpMode
         robot.runtime.reset();
         robot.setColor(getAlliance());
         loopTimer.reset();
+    }
+
+    /** Start recording robot performance data in memory. */
+    protected final void startRobotDataCapture()
+    {
+        robot.startDataCapture();
+    }
+
+    /** Stop recording and save the capture to the Control Hub. */
+    protected final File stopAndSaveRobotDataCapture(String fileName) throws IOException
+    {
+        robot.stopDataCapture();
+        loggingActive = false;
+        return robot.saveDataCapture(fileName);
     }
 
     /**
@@ -220,15 +243,27 @@ public abstract class Teleop_Base extends OpMode
         // 1. Trigger held: High power tracking the goal distance
         if (theGamepad2.getTriggerBoolean(TBDGamepad.Trigger.LEFT_TRIGGER))
         {
+            if ( !loggingActive  && loggingReady )
+            {
+                loggingActive = true;
+                startRobotDataCapture();
+            }
+            loggingReady = false;
+
             robot.charge(); // Mode -> DISTANCE. Targets update every loop as robot moves.
-        }
-        else if (preSpinUp)
-        {
-            robot.chargeLow(); // Mode -> STATIC. Steady 1800 RPM.
         }
         else
         {
-            robot.chargeStop(); // Mode -> OFF. Motors float.
+            if (preSpinUp)
+            {
+                robot.chargeLow(); // Mode -> STATIC. Steady 1800 RPM.
+            }
+            else
+            {
+                robot.chargeStop(); // Mode -> OFF. Motors float.
+            }
+            loggingReady = true;
+
         }
 
         // Shooting and Indexer Commands
@@ -243,9 +278,9 @@ public abstract class Teleop_Base extends OpMode
         }
 
         // Launch All
-        if (theGamepad2.getButton(TBDGamepad.Button.RIGHT_BUMPER))
+        if (theGamepad2.getButtonPressed(TBDGamepad.Button.RIGHT_BUMPER))
         {
-            robot.launchAll();
+            launchDone = !robot.launchAll();
             theGamepad2.blipDriver();
         }
         else
@@ -262,6 +297,23 @@ public abstract class Teleop_Base extends OpMode
             else if (theGamepad2.getButton(TBDGamepad.Button.LEFT_STICK_BUTTON))
             {
                 robot.indexer.adjustToThird();
+            }
+        }
+
+        if (!launchDone && robot.indexer.getCurrentState() == TransferFacade.State.IDLE)
+        {
+            launchDone = true;
+            if (loggingActive)
+            {
+                try
+                {
+                    File savedFile = stopAndSaveRobotDataCapture("shot-snapshot");
+                    telemetry.addData("Saved log", savedFile.getName());
+                }
+                catch (IOException e)
+                {
+                    telemetry.addData("Log save failed", e.getMessage());
+                }
             }
         }
 

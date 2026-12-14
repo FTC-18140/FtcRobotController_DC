@@ -5,13 +5,18 @@ import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 
-public class TurretController
+public class TurretController implements BufferedDataLoggable
 {
     private TurretAimSolver solver;
     private Aimer aimer;
 
     private boolean enter = true;
+    private BufferedDataLogger.Field aimingModeLog;
+    private BufferedDataLogger.Field desiredAngleLog;
+    private BufferedDataLogger.Field desiredAngularVelocityLog;
 
     public enum AimingMode
     {AUTO, MANUAL, HOLD}
@@ -26,6 +31,33 @@ public class TurretController
         aimer = new Aimer();
         aimer.init(hwMap, telem);
         aimingMode = AimingMode.AUTO;
+    }
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        aimingModeLog = logger.registerField("turret_aiming_mode");
+        desiredAngleLog = logger.registerField("turret_desired_angle_deg");
+        desiredAngularVelocityLog = logger.registerField("turret_desired_angular_velocity");
+        solver.registerLogFields(logger);
+        aimer.registerLogFields(logger);
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        AimSolution solution = solver.getSolution();
+        logger.set(aimingModeLog, aimingMode.ordinal());
+        solver.logData(logger);
+        aimer.logData(logger);
+        if (solution == null)
+        {
+            logger.set(desiredAngleLog, Double.NaN);
+            logger.set(desiredAngularVelocityLog, Double.NaN);
+            return;
+        }
+        logger.set(desiredAngleLog, solution.angle);
+        logger.set(desiredAngularVelocityLog, solution.velocity);
     }
 
     public void update(Pose2d pose, PoseVelocity2d vel)

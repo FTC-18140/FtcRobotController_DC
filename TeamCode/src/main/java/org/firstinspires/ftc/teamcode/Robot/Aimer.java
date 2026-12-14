@@ -14,10 +14,12 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.Robot.Auto.AutoRedDepot_12;
 import org.firstinspires.ftc.teamcode.Utilities.PIDController;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 import org.firstinspires.ftc.teamcode.Utilities.ThresholdMotor;
 
 @Config
-public class Aimer
+public class Aimer implements BufferedDataLoggable
 {
 
     private DcMotorEx turret = null;
@@ -33,6 +35,17 @@ public class Aimer
     private AimSolution solution = new AimSolution(0.0, 0.0);
 
     private double manualPower = 0.0;
+    private double lastPidOutput = 0.0;
+    private double lastFeedforwardOutput = 0.0;
+    private double lastAppliedPower = 0.0;
+    private BufferedDataLogger.Field stateLog;
+    private BufferedDataLogger.Field currentAngleLog;
+    private BufferedDataLogger.Field targetAngleLog;
+    private BufferedDataLogger.Field angleErrorLog;
+    private BufferedDataLogger.Field pidOutputLog;
+    private BufferedDataLogger.Field feedforwardLog;
+    private BufferedDataLogger.Field appliedPowerLog;
+    private BufferedDataLogger.Field atTargetLog;
 
 //    public static double P = 0.0136, I = 0.0, D = 0.001645;
     public static double P=0.04, I=0, D=0.003;
@@ -76,6 +89,32 @@ public class Aimer
         }
     }
 
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        stateLog = logger.registerField("turret_controller_state");
+        currentAngleLog = logger.registerField("turret_encoder_angle_deg");
+        targetAngleLog = logger.registerField("turret_controller_target_deg");
+        angleErrorLog = logger.registerField("turret_controller_error_deg");
+        pidOutputLog = logger.registerField("turret_pid_output");
+        feedforwardLog = logger.registerField("turret_feedforward_output");
+        appliedPowerLog = logger.registerField("turret_applied_power");
+        atTargetLog = logger.registerField("turret_controller_at_target");
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        logger.set(stateLog, currentState.ordinal());
+        logger.set(currentAngleLog, currentAngle);
+        logger.set(targetAngleLog, targetAngle);
+        logger.set(angleErrorLog, targetAngle - currentAngle);
+        logger.set(pidOutputLog, lastPidOutput);
+        logger.set(feedforwardLog, lastFeedforwardOutput);
+        logger.set(appliedPowerLog, lastAppliedPower);
+        logger.set(atTargetLog, isAtTarget() ? 1.0 : 0.0);
+    }
+
     public void seekToAngle(double angle)
     {
         targetAngle = applyHardwareConstraints(angle);
@@ -98,8 +137,9 @@ public class Aimer
     {
         updateCurrentPosition();
         turretAimPID.setPID(P, I, D);
-        double power = turretAimPID.calculate(currentAngle, targetAngle) +
-                       KV_ROT*solution.velocity;
+        lastPidOutput = turretAimPID.calculate(currentAngle, targetAngle);
+        lastFeedforwardOutput = KV_ROT * solution.velocity;
+        double power = lastPidOutput + lastFeedforwardOutput;
         switch (currentState)
         {
             case HOLDING:
@@ -271,7 +311,8 @@ public class Aimer
 
     private void setHardwarePower(double power)
     {
-        if (turretWriter != null) {turretWriter.setPower(Range.clip(power, -MAX_POWER, MAX_POWER));}
+        lastAppliedPower = Range.clip(power, -MAX_POWER, MAX_POWER);
+        if (turretWriter != null) {turretWriter.setPower(lastAppliedPower);}
     }
 
     private void changeState( State newState )

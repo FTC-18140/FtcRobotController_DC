@@ -16,11 +16,13 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.Utilities.SlewRateLimiter;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 import org.firstinspires.ftc.teamcode.Utilities.ThresholdMotor;
 import org.firstinspires.ftc.teamcode.Utilities.ThresholdServo;
 
 @Config
-public class Intake
+public class Intake implements BufferedDataLoggable
 {
     public static  double JAM_PAUSE = 0.125;
     // Constants
@@ -66,6 +68,15 @@ public class Intake
 
     private State currentState = State.STOPPED;
     private boolean runSlow = false;
+    private double lastCurrentDraw = 0.0;
+    private double lastMotorCommand = 0.0;
+    private boolean lastIndexing = false;
+    private BufferedDataLogger.Field stateLog;
+    private BufferedDataLogger.Field motorCommandLog;
+    private BufferedDataLogger.Field currentDrawLog;
+    private BufferedDataLogger.Field slowModeLog;
+    private BufferedDataLogger.Field indexingLog;
+    private BufferedDataLogger.Field beamBlockedLog;
 
     public void init(HardwareMap hwMap, Telemetry telem)
     {
@@ -84,6 +95,28 @@ public class Intake
         }
         beamBreak.init(hwMap, telem);
 
+    }
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        stateLog = logger.registerField("intake_state");
+        motorCommandLog = logger.registerField("intake_motor_command");
+        currentDrawLog = logger.registerField("intake_current_amps");
+        slowModeLog = logger.registerField("intake_slow_mode");
+        indexingLog = logger.registerField("intake_indexing_request");
+        beamBlockedLog = logger.registerField("intake_beam_blocked");
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        logger.set(stateLog, currentState.ordinal());
+        logger.set(motorCommandLog, lastMotorCommand);
+        logger.set(currentDrawLog, lastCurrentDraw);
+        logger.set(slowModeLog, runSlow ? 1.0 : 0.0);
+        logger.set(indexingLog, lastIndexing ? 1.0 : 0.0);
+        logger.set(beamBlockedLog, beamBreak.ballInIntake() ? 1.0 : 0.0);
     }
 
     /**
@@ -108,6 +141,8 @@ public class Intake
     {
         double powerMultiplier = runSlow ? SLOW_INTAKE_POWER : 1.0;
         double currentDraw = intakeMotor.getCurrent(CurrentUnit.AMPS);
+        lastCurrentDraw = currentDraw;
+        lastIndexing = indexing;
 
         beamBreak.update();
         double motorPower = 0.0;
@@ -155,6 +190,7 @@ public class Intake
                 break;
         }
         motorPower = intakeRamp.update(motorPower);
+        lastMotorCommand = motorPower;
         intakeThreshMotor.setPower(motorPower);
 
         if (currentDraw >= STALL_CURRENT_LIMIT)

@@ -10,10 +10,12 @@ import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 import org.firstinspires.ftc.teamcode.Utilities.LoopTime;
 
 @Config
-public class TurretAimSolver
+public class TurretAimSolver implements BufferedDataLoggable
 {
     Telemetry telemetry = null;
 
@@ -30,6 +32,17 @@ public class TurretAimSolver
     private Vector2d trueTargetVector = null;
     private double distance = 0.0;
     public static double LOOKAHEAD = 0.15;
+    private BufferedDataLogger.Field robotXLog;
+    private BufferedDataLogger.Field robotYLog;
+    private BufferedDataLogger.Field robotHeadingLog;
+    private BufferedDataLogger.Field robotVxLog;
+    private BufferedDataLogger.Field robotVyLog;
+    private BufferedDataLogger.Field robotOmegaLog;
+    private BufferedDataLogger.Field targetVectorXLog;
+    private BufferedDataLogger.Field targetVectorYLog;
+    private BufferedDataLogger.Field distanceLog;
+    private BufferedDataLogger.Field currentTurretAngleLog;
+    private BufferedDataLogger.Field lookaheadLog;
 
 
     public void init(HardwareMap hwMap, Telemetry telem, Pose2d startPose)
@@ -40,6 +53,38 @@ public class TurretAimSolver
         targetPos = targetPosBlue;
         currentOdoPose = startPose;
         getAutoAimAngle();  // used to initialize trueTargetVector
+    }
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        robotXLog = logger.registerField("aim_robot_x_in");
+        robotYLog = logger.registerField("aim_robot_y_in");
+        robotHeadingLog = logger.registerField("aim_robot_heading_rad");
+        robotVxLog = logger.registerField("aim_robot_vx_in_s");
+        robotVyLog = logger.registerField("aim_robot_vy_in_s");
+        robotOmegaLog = logger.registerField("aim_robot_omega_rad_s");
+        targetVectorXLog = logger.registerField("aim_target_vector_x_in");
+        targetVectorYLog = logger.registerField("aim_target_vector_y_in");
+        distanceLog = logger.registerField("aim_distance_in");
+        currentTurretAngleLog = logger.registerField("aim_current_turret_angle_deg");
+        lookaheadLog = logger.registerField("aim_lookahead_s");
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        logger.set(robotXLog, currentOdoPose.position.x);
+        logger.set(robotYLog, currentOdoPose.position.y);
+        logger.set(robotHeadingLog, currentOdoPose.heading.toDouble());
+        logger.set(robotVxLog, currentOdoVelocity.linearVel.x);
+        logger.set(robotVyLog, currentOdoVelocity.linearVel.y);
+        logger.set(robotOmegaLog, currentOdoVelocity.angVel);
+        logger.set(targetVectorXLog, trueTargetVector == null ? Double.NaN : trueTargetVector.x);
+        logger.set(targetVectorYLog, trueTargetVector == null ? Double.NaN : trueTargetVector.y);
+        logger.set(distanceLog, distance);
+        logger.set(currentTurretAngleLog, currentTurretAngle);
+        logger.set(lookaheadLog, LOOKAHEAD);
     }
 
     public void setAlliance(ThunderBot2025.Alliance_Color color2025)

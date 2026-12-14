@@ -10,9 +10,11 @@ import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 
 @Config
-public class FlywheelController
+public class FlywheelController implements BufferedDataLoggable
 {
 
     private Telemetry telemetry = null;
@@ -28,6 +30,9 @@ public class FlywheelController
     private static final double NOMINAL_VOLTAGE = 13.0 ;
     private double lowerRPM = 0.0;
     private double upperRPM = 0.0;
+    private BufferedDataLogger.Field modeLog;
+    private BufferedDataLogger.Field lowerCommandRpmLog;
+    private BufferedDataLogger.Field upperCommandRpmLog;
 
 //    public static double[] distances = {50, 70, 94, 167};
 //    public static double[] rpms = {1750, 1750, 1850, 2400};
@@ -113,6 +118,26 @@ public class FlywheelController
 //        upperWheel.setParameters(UPPER_PID.P, UPPER_PID.I, UPPER_PID.D, UPPER_PID.F_MIN, UPPER_PID.F_MAX, UPPER_PID.F_VEL, UPPER_PID.F_STATIC, UPPER_PID.GEAR_RATIO, 1 / FLYWHEEL_RATIO);
         lowerWheel.setPID(LOWER_PID.P, LOWER_PID.I, LOWER_PID.D);
         upperWheel.setPID(UPPER_PID.P, UPPER_PID.I, UPPER_PID.D);
+    }
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        modeLog = logger.registerField("flywheel_controller_mode");
+        lowerCommandRpmLog = logger.registerField("flywheel_lower_command_rpm");
+        upperCommandRpmLog = logger.registerField("flywheel_upper_command_rpm");
+        lowerWheel.registerLogFields(logger);
+        upperWheel.registerLogFields(logger);
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        logger.set(modeLog, currentMode.ordinal());
+        logger.set(lowerCommandRpmLog, lowerRPM);
+        logger.set(upperCommandRpmLog, upperRPM);
+        lowerWheel.logData(logger);
+        upperWheel.logData(logger);
     }
 
     void update(PoseVelocity2d currentOdoVelocity, double distance)

@@ -12,12 +12,14 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 import org.firstinspires.ftc.teamcode.Utilities.LoopTime;
 import org.firstinspires.ftc.teamcode.Utilities.PIDController;
 import org.firstinspires.ftc.teamcode.Utilities.ThresholdMotor;
 
 @Config
-public class FilteredFlywheel
+public class FilteredFlywheel implements BufferedDataLoggable
 {
     static final double GOBILDA_MOTOR_STALL_CURRENT = 9.2;
     private static final double ENCODER_TICKS_PER_REVOLUTION = 28.0;
@@ -61,6 +63,22 @@ public class FilteredFlywheel
     private boolean filterInitialized = false;
 
     private double appliedPower = 0.0;
+    private double lastCurrentDraw = 0.0;
+    private double lastObserverInnovation = 0.0;
+    private double lastPidOutput = 0.0;
+    private double lastFeedforwardOutput = 0.0;
+    private String logPrefix = "flywheel";
+    private BufferedDataLogger.Field currentRpmLog;
+    private BufferedDataLogger.Field measuredRpmLog;
+    private BufferedDataLogger.Field predictedRpmLog;
+    private BufferedDataLogger.Field targetRpmLog;
+    private BufferedDataLogger.Field errorLog;
+    private BufferedDataLogger.Field appliedPowerLog;
+    private BufferedDataLogger.Field currentDrawLog;
+    private BufferedDataLogger.Field disturbanceLog;
+    private BufferedDataLogger.Field observerInnovationLog;
+    private BufferedDataLogger.Field pidOutputLog;
+    private BufferedDataLogger.Field feedforwardLog;
 
     // Flywheel Model Parameters
 
@@ -81,6 +99,7 @@ public class FilteredFlywheel
     public void init(HardwareMap hwMap, Telemetry telem, String motorName, String encoderName)
     {
         telemetry = telem;
+        logPrefix = motorName;
         rpmController = new PIDController(P, I, D);
         rpmController.reset();
 
@@ -178,8 +197,8 @@ public class FilteredFlywheel
     {
 //        K_POWER = K_DRAG*1864.0/0.75;
         rpmController.setPID(P, I, D);
-        double currentDraw = getCurrentDraw();
-        if (currentDraw >= GOBILDA_MOTOR_STALL_CURRENT)
+        lastCurrentDraw = getCurrentDraw();
+        if (lastCurrentDraw >= GOBILDA_MOTOR_STALL_CURRENT)
         {
             telemetry.addData("FLYWHEEL STALLED", 0);
         }
@@ -192,6 +211,8 @@ public class FilteredFlywheel
         currentRpm = updateRpmFilter(measuredRpm);
 //        currentRpm = measuredRpm;
 
+        lastPidOutput = 0.0;
+        lastFeedforwardOutput = 0.0;
         switch (currentState)
         {
             case IDLE:
@@ -215,9 +236,41 @@ public class FilteredFlywheel
             telemetry.addData("Filtered RPM", currentRpm);
             telemetry.addData("Observer Error", measuredRpm-predictedRpm);
             telemetry.addData("Estimated Disturbance", estimatedDisturbance);
-            telemetry.addData("Current Draw", getCurrentDraw());
+            telemetry.addData("Current Draw", lastCurrentDraw);
             telemetry.addData("Requested Power", appliedPower);
         }
+    }
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        currentRpmLog = logger.registerField(logPrefix + "_current_rpm");
+        measuredRpmLog = logger.registerField(logPrefix + "_measured_rpm");
+        predictedRpmLog = logger.registerField(logPrefix + "_predicted_rpm");
+        targetRpmLog = logger.registerField(logPrefix + "_target_rpm");
+        errorLog = logger.registerField(logPrefix + "_rpm_error");
+        appliedPowerLog = logger.registerField(logPrefix + "_applied_power");
+        currentDrawLog = logger.registerField(logPrefix + "_current_amps");
+        disturbanceLog = logger.registerField(logPrefix + "_estimated_disturbance");
+        observerInnovationLog = logger.registerField(logPrefix + "_observer_innovation_rpm");
+        pidOutputLog = logger.registerField(logPrefix + "_pid_output");
+        feedforwardLog = logger.registerField(logPrefix + "_feedforward_output");
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        logger.set(currentRpmLog, currentRpm);
+        logger.set(measuredRpmLog, measuredRpm);
+        logger.set(predictedRpmLog, predictedRpm);
+        logger.set(targetRpmLog, targetRpm);
+        logger.set(errorLog, targetRpm - currentRpm);
+        logger.set(appliedPowerLog, appliedPower);
+        logger.set(currentDrawLog, lastCurrentDraw);
+        logger.set(disturbanceLog, estimatedDisturbance);
+        logger.set(observerInnovationLog, lastObserverInnovation);
+        logger.set(pidOutputLog, lastPidOutput);
+        logger.set(feedforwardLog, lastFeedforwardOutput);
     }
 
     public void setPID(double p, double i, double d)
@@ -244,14 +297,14 @@ public class FilteredFlywheel
 
     private double calculatePower()
     {
-        double feedforward =  KS + KV*targetRpm;
+        lastFeedforwardOutput = KS + KV*targetRpm;
 
-        double pidOutput = rpmController.calculate(currentRpm, targetRpm);
+        lastPidOutput = rpmController.calculate(currentRpm, targetRpm);
 
-        telemetry.addData("PID OUTPUT", pidOutput);
-        telemetry.addData("FEEDFORWARD", feedforward);
+        telemetry.addData("PID OUTPUT", lastPidOutput);
+        telemetry.addData("FEEDFORWARD", lastFeedforwardOutput);
 
-        double clippedPower = feedforward + pidOutput;
+        double clippedPower = lastFeedforwardOutput + lastPidOutput;
         clippedPower = Range.clip(clippedPower, -1.0, 1.0);
 
         telemetry.addData("CLIPPED", clippedPower);
@@ -264,7 +317,9 @@ public class FilteredFlywheel
         if (!filterInitialized)
         {
             filteredRpm = measuredRpm;
+            predictedRpm = measuredRpm;
             estimatedDisturbance = 0.0;
+            lastObserverInnovation = 0.0;
             filterInitialized = true;
             return filteredRpm;
         }
@@ -275,7 +330,9 @@ public class FilteredFlywheel
         if (!updateObserverParameters())
         {
             filteredRpm = measuredRpm;
+            predictedRpm = measuredRpm;
             estimatedDisturbance = 0.0;
+            lastObserverInnovation = 0.0;
             return filteredRpm;
         }
         
@@ -289,6 +346,7 @@ public class FilteredFlywheel
         // Innovation
         //----------------------------------------
         double error = measuredRpm - predictedRpm;
+        lastObserverInnovation = error;
 
         //----------------------------------------
         // Correction

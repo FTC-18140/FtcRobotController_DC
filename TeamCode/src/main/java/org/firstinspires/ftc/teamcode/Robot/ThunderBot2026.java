@@ -20,11 +20,18 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Robot.Drives.MecanumDrive;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 import org.firstinspires.ftc.teamcode.Utilities.LoopTime;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.File;
+import java.io.IOException;
 @Config
 public class ThunderBot2026
 {
+    private static final int DATA_LOG_CAPACITY = 5000;
+    private final BufferedDataLogger dataLogger = new BufferedDataLogger(DATA_LOG_CAPACITY);
+    private BufferedDataLogger.Field loopTimeLog;
     public static final String STARTING_POSE_KEY = "ENDING_POSE_AUTO";
     public MecanumDrive drive = null;
     public Intake intake = null;
@@ -137,11 +144,45 @@ public class ThunderBot2026
         led = new LED();
         led.init(hwMap, telemetry, Flywheel.RPM_LOWER_BOUND, Flywheel.RPM_UPPER_BOUND);
 
+        intake.registerLogFields(dataLogger);
+        indexer.registerLogFields(dataLogger);
+        launcher.registerLogFields(dataLogger);
+        loopTimeLog = dataLogger.registerField("robot_loop_time_s");
+
         runtime.reset();
+    }
+
+    /** Start a fresh in-memory performance capture. */
+    public void startDataCapture()
+    {
+        dataLogger.start();
+    }
+
+    /** Stop capture while retaining the samples for a later save. */
+    public void stopDataCapture()
+    {
+        dataLogger.stop();
+    }
+
+    /** Save a stopped capture under /FIRST/DataLogger without overwriting a prior file. */
+    public File saveDataCapture(String fileName) throws IOException
+    {
+        return dataLogger.saveToControlHub(fileName);
+    }
+
+    public int getCapturedSampleCount()
+    {
+        return dataLogger.getRecordedCount();
+    }
+
+    public long getOverwrittenSampleCount()
+    {
+        return dataLogger.getOverwrittenSampleCount();
     }
 
     public void update()
     {
+        dataLogger.beginSample();
         double seconds = runtime.seconds();
         loopTimer.update();
 
@@ -198,6 +239,12 @@ public class ThunderBot2026
         {
             intake.spit();
         }
+
+        launcher.logData(dataLogger);
+        indexer.logData(dataLogger);
+        intake.logData(dataLogger);
+        dataLogger.set(loopTimeLog, LOOP_TIME);
+        dataLogger.endSample();
 
         telemetry.addData("Loop Time", LOOP_TIME);
 //        telemetry.addData("Pose Update", poseUpdateTime);

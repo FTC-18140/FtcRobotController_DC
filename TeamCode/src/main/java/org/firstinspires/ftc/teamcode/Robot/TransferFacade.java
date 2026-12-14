@@ -12,11 +12,13 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 
 import java.util.Arrays;
 
 @Config
-public class TransferFacade
+public class TransferFacade implements BufferedDataLoggable
 {
     private LiftingTurnstile turnstile = null;
     private BallSensor[] ballSensors = new BallSensor[2];
@@ -44,6 +46,16 @@ public class TransferFacade
     private boolean override = false;
     private boolean isIntaking = false;
     private int ballCount = 0;
+    private BufferedDataLogger.Field stateLog;
+    private BufferedDataLogger.Field targetSlotLog;
+    private BufferedDataLogger.Field ballCountLog;
+    private BufferedDataLogger.Field overrideLog;
+    private BufferedDataLogger.Field intakeActiveLog;
+    private BufferedDataLogger.Field intakeBeamLog;
+    private BufferedDataLogger.Field indexerBeamLog;
+    private BufferedDataLogger.Field slot0Log;
+    private BufferedDataLogger.Field slot1Log;
+    private BufferedDataLogger.Field slot2Log;
 
     /**
      * Updates the raw data from the ball sensors.
@@ -126,6 +138,46 @@ public class TransferFacade
 
         updateBallModel();
         changeState(State.IDLE);
+    }
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        stateLog = logger.registerField("transfer_state");
+        targetSlotLog = logger.registerField("transfer_target_slot");
+        ballCountLog = logger.registerField("transfer_ball_count");
+        overrideLog = logger.registerField("transfer_override");
+        intakeActiveLog = logger.registerField("transfer_intake_active");
+        intakeBeamLog = logger.registerField("beam_intake_blocked");
+        indexerBeamLog = logger.registerField("beam_indexer_blocked");
+        slot0Log = logger.registerField("transfer_slot0_state");
+        slot1Log = logger.registerField("transfer_slot1_state");
+        slot2Log = logger.registerField("transfer_slot2_state");
+        turnstile.registerLogFields(logger);
+        for (BallSensor ballSensor : ballSensors)
+        {
+            ballSensor.registerLogFields(logger);
+        }
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        logger.set(stateLog, currentState.ordinal());
+        logger.set(targetSlotLog, currentTargetSlot);
+        logger.set(ballCountLog, ballCount);
+        logger.set(overrideLog, override ? 1.0 : 0.0);
+        logger.set(intakeActiveLog, isIntaking ? 1.0 : 0.0);
+        logger.set(intakeBeamLog, beamBreak.ballInIntake() ? 1.0 : 0.0);
+        logger.set(indexerBeamLog, beamBreak.ballinIndexer() ? 1.0 : 0.0);
+        logger.set(slot0Log, ballSlots[0].ordinal());
+        logger.set(slot1Log, ballSlots[1].ordinal());
+        logger.set(slot2Log, ballSlots[2].ordinal());
+        turnstile.logData(logger);
+        for (BallSensor ballSensor : ballSensors)
+        {
+            ballSensor.logData(logger);
+        }
     }
 
 

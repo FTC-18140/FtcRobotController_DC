@@ -13,12 +13,14 @@ import com.qualcomm.robotcore.hardware.NormalizedRGBA;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 
 /**
  * Manages a single REV Color Sensor V3 for ball detection and color identification.
  */
 @Config // Annotation to make this class tunable via FTC Dashboard
-public class BallSensor
+public class BallSensor implements BufferedDataLoggable
 {
 
     private static final double HSV_CONST = 60.0;
@@ -55,6 +57,12 @@ public class BallSensor
     private NormalizedRGBA colors = null;
     private double distanceCm = 0.0;
     private BallColor detectedColor = BallColor.NONE;
+    private BufferedDataLogger.Field presenceLog;
+    private BufferedDataLogger.Field colorLog;
+    private BufferedDataLogger.Field distanceLog;
+    private BufferedDataLogger.Field hueLog;
+    private BufferedDataLogger.Field saturationLog;
+    private BufferedDataLogger.Field valueLog;
 
     public void init(HardwareMap hwMap, Telemetry telem, String sensorName, int id)
     {
@@ -70,6 +78,29 @@ public class BallSensor
         {
             telemetry.addData("Error", "Could not find BallSensor: " + sensorName);
         }
+    }
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        String prefix = sensorName == null ? "ball_sensor_" + id : sensorName;
+        presenceLog = logger.registerField(prefix + "_present");
+        colorLog = logger.registerField(prefix + "_color");
+        distanceLog = logger.registerField(prefix + "_distance_cm");
+        hueLog = logger.registerField(prefix + "_hue");
+        saturationLog = logger.registerField(prefix + "_saturation");
+        valueLog = logger.registerField(prefix + "_value");
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        logger.set(presenceLog, isBallPresent() ? 1.0 : 0.0);
+        logger.set(colorLog, detectedColor.ordinal());
+        logger.set(distanceLog, distanceCm);
+        logger.set(hueLog, hsv[0]);
+        logger.set(saturationLog, hsv[1]);
+        logger.set(valueLog, hsv[2]);
     }
 
     /**

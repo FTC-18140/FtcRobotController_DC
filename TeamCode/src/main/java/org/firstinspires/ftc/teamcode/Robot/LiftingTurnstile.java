@@ -16,10 +16,12 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Robot.Drives.MecanumDrive;
 import org.firstinspires.ftc.teamcode.Utilities.LoopTime;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLoggable;
+import org.firstinspires.ftc.teamcode.Utilities.BufferedDataLogger;
 import org.firstinspires.ftc.teamcode.Utilities.PIDController;
 
 @Config
-public class LiftingTurnstile
+public class LiftingTurnstile implements BufferedDataLoggable
 {
     // --- Hardware & Utilities ---
     private CRServo indexerServo1;
@@ -62,6 +64,19 @@ public class LiftingTurnstile
     private int launchesRemaining = 0;
     private ElapsedTime launchPauseTimer = new ElapsedTime();
     private boolean waitingForPause = false;
+    private double lastAppliedPower = 0.0;
+    private double lastPidPower = 0.0;
+    private BufferedDataLogger.Field stateLog;
+    private BufferedDataLogger.Field angleLog;
+    private BufferedDataLogger.Field targetAngleLog;
+    private BufferedDataLogger.Field angleErrorLog;
+    private BufferedDataLogger.Field controlLimitLog;
+    private BufferedDataLogger.Field appliedPowerLog;
+    private BufferedDataLogger.Field pidPowerLog;
+    private BufferedDataLogger.Field limitSwitchLog;
+    private BufferedDataLogger.Field homedLog;
+    private BufferedDataLogger.Field launchesRemainingLog;
+    private BufferedDataLogger.Field waitingForPauseLog;
 
     public static double MINIMUM_PWR = 0.0;
 
@@ -86,6 +101,38 @@ public class LiftingTurnstile
             telemetry.addData("Turnstile Hardware Not Found", e.getMessage());
         }
         startingAngle = (double) blackboard.getOrDefault(STARTING_ANGLE_KEY, (double) 0);
+    }
+
+    @Override
+    public void registerLogFields(BufferedDataLogger logger)
+    {
+        stateLog = logger.registerField("turnstile_state");
+        angleLog = logger.registerField("turnstile_angle_deg");
+        targetAngleLog = logger.registerField("turnstile_target_angle_deg");
+        angleErrorLog = logger.registerField("turnstile_error_deg");
+        controlLimitLog = logger.registerField("turnstile_control_limit");
+        appliedPowerLog = logger.registerField("turnstile_applied_power");
+        pidPowerLog = logger.registerField("turnstile_pid_power");
+        limitSwitchLog = logger.registerField("turnstile_limit_switch");
+        homedLog = logger.registerField("turnstile_homed");
+        launchesRemainingLog = logger.registerField("turnstile_launches_remaining");
+        waitingForPauseLog = logger.registerField("turnstile_waiting_for_pause");
+    }
+
+    @Override
+    public void logData(BufferedDataLogger logger)
+    {
+        logger.set(stateLog, currentState.ordinal());
+        logger.set(angleLog, currentAngle);
+        logger.set(targetAngleLog, targetAngle);
+        logger.set(angleErrorLog, targetAngle - currentAngle);
+        logger.set(controlLimitLog, currentControlLimit);
+        logger.set(appliedPowerLog, lastAppliedPower);
+        logger.set(pidPowerLog, lastPidPower);
+        logger.set(limitSwitchLog, limitSwitchPressed ? 1.0 : 0.0);
+        logger.set(homedLog, isHomed ? 1.0 : 0.0);
+        logger.set(launchesRemainingLog, launchesRemaining);
+        logger.set(waitingForPauseLog, waitingForPause ? 1.0 : 0.0);
     }
 
     public void seekToAngle(double targetAngle)
@@ -285,6 +332,8 @@ public class LiftingTurnstile
 
                 break;
         }
+        lastAppliedPower = pwr;
+        lastPidPower = pidPwr;
         if (DEBUG_LIFTING_TURNSTILE || SHOW_DEBUG_ALL)
         {
             telemetry.addData("Turnstile State", currentState.name());
