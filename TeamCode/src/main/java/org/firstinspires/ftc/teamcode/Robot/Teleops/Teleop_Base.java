@@ -8,11 +8,9 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import java.io.File;
-import java.io.IOException;
-
 import org.firstinspires.ftc.teamcode.Robot.ThunderBot2026;
 import org.firstinspires.ftc.teamcode.Robot.TransferFacade;
+import org.firstinspires.ftc.teamcode.Utilities.RobotDataCapture;
 import org.firstinspires.ftc.teamcode.Utilities.TBDGamepad;
 
 @Config
@@ -36,11 +34,8 @@ public abstract class Teleop_Base extends OpMode
 
     public static double STEP_CHANGE = 8;
 
-    private boolean loggingActive = false;
-    // The capture has stopped, but its buffered samples still need a successful save.
-    private boolean savePending = false;
+    private RobotDataCapture dataCapture;
     private boolean launchDone = true;
-    private boolean loggingReady = true;
 
 
     /**
@@ -53,6 +48,7 @@ public abstract class Teleop_Base extends OpMode
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         robot.init(hardwareMap, telemetry, null);
+        dataCapture = new RobotDataCapture(robot, telemetry);
 
         theGamepad1 = new TBDGamepad(gamepad1);
         theGamepad2 = new TBDGamepad(gamepad2);
@@ -72,38 +68,6 @@ public abstract class Teleop_Base extends OpMode
         robot.runtime.reset();
         robot.setColor(getAlliance());
         loopTimer.reset();
-    }
-
-    /** Start recording robot performance data in memory. */
-    protected final void startRobotDataCapture()
-    {
-        // Do not overwrite a capture that could not be saved on an earlier attempt.
-        if (loggingActive || savePending)
-        {
-            return;
-        }
-        robot.startDataCapture();
-        loggingActive = true;
-    }
-
-    /** Stop recording and save the capture to the Control Hub. */
-    protected final File stopAndSaveRobotDataCapture(String fileName) throws IOException
-    {
-        if (loggingActive)
-        {
-            robot.stopDataCapture();
-            loggingActive = false;
-            savePending = true;
-        }
-
-        if (!savePending)
-        {
-            return null;
-        }
-
-        File savedFile = robot.saveDataCapture(fileName);
-        savePending = false;
-        return savedFile;
     }
 
     /**
@@ -128,22 +92,6 @@ public abstract class Teleop_Base extends OpMode
     {
         // A prior save may have failed transiently (for example, while the Control Hub
         // filesystem was busy). Retry once on a later loop without restarting capture.
-        if (savePending)
-        {
-            try
-            {
-                File savedFile = stopAndSaveRobotDataCapture("shot-snapshot");
-                if (savedFile != null)
-                {
-                    telemetry.addData("Saved log", savedFile.getName());
-                }
-            }
-            catch (IOException e)
-            {
-                reportLogSaveFailure("Log save retry failed", e);
-            }
-        }
-
         telemetry.addData("Loop Time", loopTimer.seconds());
         loopTimer.reset();
         /*
@@ -294,12 +242,6 @@ public abstract class Teleop_Base extends OpMode
         // 1. Trigger held: High power tracking the goal distance
         if (theGamepad2.getTriggerBoolean(TBDGamepad.Trigger.LEFT_TRIGGER))
         {
-            if ( !loggingActive && !savePending && loggingReady )
-            {
-                startRobotDataCapture();
-            }
-            loggingReady = false;
-
             robot.charge(); // Mode -> DISTANCE. Targets update every loop as robot moves.
         }
         else
@@ -312,8 +254,6 @@ public abstract class Teleop_Base extends OpMode
             {
                 robot.chargeStop(); // Mode -> OFF. Motors float.
             }
-            loggingReady = true;
-
         }
 
         // Shooting and Indexer Commands
@@ -350,25 +290,16 @@ public abstract class Teleop_Base extends OpMode
             }
         }
 
-        if (!launchDone && robot.indexer.getCurrentState() == TransferFacade.State.IDLE)
+        boolean shotFinished = !launchDone
+                && robot.indexer.getCurrentState() == TransferFacade.State.IDLE;
+        if (shotFinished)
         {
             launchDone = true;
-            if (loggingActive || savePending)
-            {
-                try
-                {
-                    File savedFile = stopAndSaveRobotDataCapture("shot-snapshot");
-                    if (savedFile != null)
-                    {
-                        telemetry.addData("Saved log", savedFile.getName());
-                    }
-                }
-                catch (IOException e)
-                {
-                    reportLogSaveFailure("Log save failed", e);
-                }
-            }
         }
+
+        dataCapture.update(
+                theGamepad2.getTriggerBoolean(TBDGamepad.Trigger.LEFT_TRIGGER),
+                shotFinished);
 
         // --- 7. FINAL UPDATES & TELEMETRY ---
 //        robot.drive.localizer.update();
@@ -380,60 +311,13 @@ public abstract class Teleop_Base extends OpMode
     @Override
     public void stop()
     {
-        if (!loggingActive && !savePending)
-        {
-            return;
-        }
-
-        try
-        {
-            File savedFile = stopAndSaveRobotDataCapture("shot-snapshot");
-            if (savedFile != null)
-            {
-                telemetry.addData("Saved log", savedFile.getName());
-                telemetry.update();
-            }
-        }
-        catch (IOException | RuntimeException e)
-        {
-            reportLogSaveFailure("Log save failed during stop", e);
-        }
+        dataCapture.close();
     }
 
     /** Best-effort save before allowing the SDK to report the original loop failure. */
     private void saveCaptureAfterLoopFailure(Throwable loopFailure)
     {
-        if (!loggingActive && !savePending)
-        {
-            return;
-        }
-
-        try
-        {
-            File savedFile = stopAndSaveRobotDataCapture("shot-snapshot");
-            if (savedFile != null)
-            {
-                telemetry.addData("Saved log after loop failure", savedFile.getName());
-            }
-        }
-        catch (IOException | RuntimeException saveFailure)
-        {
-            reportLogSaveFailure("Log save failed after " + loopFailure.getClass().getSimpleName(), saveFailure);
-        }
-    }
-
-    /** Keep telemetry trouble from masking the original control-loop or save failure. */
-    private void reportLogSaveFailure(String message, Exception failure)
-    {
-        try
-        {
-            telemetry.addData(message, failure.getMessage());
-            telemetry.update();
-        }
-        catch (RuntimeException ignored)
-        {
-            // The buffered capture remains pending and can be retried later if the OpMode continues.
-        }
+        dataCapture.saveAfterLoopFailure(loopFailure);
     }
 
 }
