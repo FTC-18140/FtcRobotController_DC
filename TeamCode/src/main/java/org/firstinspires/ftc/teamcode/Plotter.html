@@ -28,6 +28,7 @@
     }
 
     header {
+      background: var(--panel);
       padding: 20px 28px 16px;
       border-bottom: 1px solid var(--line);
       display: flex;
@@ -40,12 +41,14 @@
     header p { margin: 3px 0 0; color: var(--muted); }
 
     main {
-      max-width: 1560px;
-      margin: auto;
-      padding: 20px;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 16px 20px;
       display: grid;
-      grid-template-columns: 330px minmax(0, 1fr);
+      grid-template-columns: minmax(360px, 1fr) 330px;
       gap: 18px;
+      align-items: start;
     }
 
     .card {
@@ -60,6 +63,8 @@
       flex-direction: column;
       gap: 14px;
       align-self: start;
+      grid-column: 2;
+      grid-row: 1;
     }
 
     .drop {
@@ -300,9 +305,16 @@
     }
 
     .plot-card {
-      min-height: 640px;
+      grid-column: 1;
+      grid-row: 1;
+      position: sticky;
+      top: 16px;
+      height: calc(100vh - 118px);
+      min-height: 360px;
+      max-height: calc(100dvh - 118px);
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
 
     .plot-head {
@@ -311,23 +323,26 @@
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
     }
 
     .plot-title { font-weight: 650; font-size: 20px; line-height: 1.25; }
 
     .chart-body {
       display: flex;
-      flex: 1;
-      min-height: 520px;
+      flex: 1 1 auto;
+      min-height: 220px;
       gap: 12px;
+      overflow: hidden;
     }
 
     .plot-wrap {
       position: relative;
-      flex: 1;
-      min-width: 0;
-      min-height: 520px;
+      flex: 1 1 auto;
+      min-width: 300px;
+      min-height: 200px;
+      height: 100%;
     }
 
     canvas {
@@ -401,7 +416,7 @@
 
     .empty {
       height: 100%;
-      min-height: 520px;
+      min-height: 200px;
       display: grid;
       place-items: center;
       color: var(--muted);
@@ -608,9 +623,10 @@
     .chip button:hover { color: var(--text); }
 
     @media (max-width: 860px) {
-      main { grid-template-columns: 1fr; padding: 12px; }
-      .plot-card { min-height: 500px; }
-      .chart-body, .plot-wrap, .empty { min-height: 420px; }
+      main { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+      .sidebar, .plot-card { grid-column: 1; grid-row: auto; }
+      .plot-card { position: static; height: 68vh; min-height: 320px; max-height: 620px; }
+      .chart-body, .plot-wrap, .empty { min-height: 220px; }
       .chart-body[data-legend-position="left"] #legend,
       .chart-body[data-legend-position="right"] #legend { flex-basis: 140px; }
       .checks { max-height: 230px; }
@@ -874,20 +890,20 @@
       let traceColors = {};
       let signalAliases = {};
       let activeGroupPrefix = '';
-      let signalAxis = {}; // signalName -> axisId
+      let signalAxis = {};
       let axes = defaultAxes();
       let axisSeq = 3;
-      let lastLayout = null; // computed during draw() for hit-testing
+      let lastLayout = null;
       let axisLabelStyle = {
         font: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         weight: '400',
         size: 11
       };
       let customTitle = '';
-      let annotations = []; // { id, text, xFrac, yFrac }
+      let annotations = [];
       let placingAnnotation = false;
-      let draggingAnnotation = null; // { id, offsetX, offsetY }
-      let annotationBoxes = []; // { id, x, y, w, h } in canvas CSS px
+      let draggingAnnotation = null;
+      let annotationBoxes = [];
       let annSeq = 1;
       try { customTitle = localStorage.getItem(TITLE_KEY) || ''; } catch {}
       try {
@@ -1793,7 +1809,6 @@
         const B = PLOT_BOTTOM;
         const ph = Math.max(10, H - T - B);
 
-        // Group selected columns by axis
         const colsByAxis = new Map();
         axes.forEach(a => colsByAxis.set(a.id, []));
         good.forEach(col => {
@@ -1806,9 +1821,8 @@
         const leftAxes = activeAxes.filter(a => a.side === 'left');
         const rightAxes = activeAxes.filter(a => a.side === 'right');
 
-        // Assign horizontal lanes for overlapping axes on each side
         function assignLanes(sideAxes) {
-          const lanes = []; // array of { top, bottom } intervals per lane
+          const lanes = [];
           const map = new Map();
           sideAxes.forEach(ax => {
             const topPct = clamp(ax.topPct, 0, 95);
@@ -1870,7 +1884,6 @@
         lastLayout = { W, H, layout, axisMeta };
         ctx.clearRect(0, 0, W, H);
 
-        // Vertical grid & X labels
         ctx.font = axisFontCss(Math.max(9, axisLabelStyle.size - 1));
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -1887,7 +1900,6 @@
           ctx.fillText(nice(v), x, T + ph + 8);
         }
 
-        // Draw each active axis band, grid, ticks, frame, and label
         activeAxes.forEach(ax => {
           const { band, range, yMap } = axisMeta.get(ax.id);
           const isRight = ax.side === 'right';
@@ -1895,7 +1907,6 @@
           const axisX = isRight ? (W - R + 12 + lane * LANE_WIDTH) : (L - 12 - lane * LANE_WIDTH);
           const tickCount = 4;
 
-          // Horizontal grid & tick labels
           const hasZero = 0 >= range[0] && 0 <= range[1];
           const zy = hasZero ? yMap(0) : null;
           ctx.lineWidth = 1;
@@ -1919,7 +1930,6 @@
             }
           }
 
-          // Zero line & explicit "0" tick label
           if (hasZero) {
             ctx.strokeStyle = '#59636e';
             ctx.lineWidth = 1.4;
@@ -1934,7 +1944,6 @@
             ctx.fillText('0', axisX + (isRight ? 6 : -6), zy);
           }
 
-          // Axis frame line
           ctx.strokeStyle = '#687488';
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -1942,7 +1951,6 @@
           ctx.lineTo(axisX, band.bottom);
           ctx.stroke();
 
-          // Rotated axis title
           ctx.save();
           ctx.translate(axisX + (isRight ? 50 : -50), band.top + band.height / 2);
           ctx.rotate(isRight ? Math.PI / 2 : -Math.PI / 2);
@@ -1954,7 +1962,6 @@
           ctx.restore();
         });
 
-        // Bottom X axis line & title
         ctx.strokeStyle = '#687488';
         ctx.beginPath();
         ctx.moveTo(L, T + ph);
@@ -1967,7 +1974,6 @@
         ctx.textBaseline = 'top';
         ctx.fillText(seconds.checked ? 'Time (s)' : headers[xc], L + pw / 2, H - 18);
 
-        // Clip and draw traces per axis band
         const bridgeGaps = connectGaps.checked;
         activeAxes.forEach(ax => {
           const cols = colsByAxis.get(ax.id) || [];
@@ -1985,7 +1991,6 @@
           ctx.restore();
         });
 
-        // Crosshair & markers
         if (hoverIndex >= 0 && hoverIndex < rowCount && !drag) {
           const xv = cachedX[hoverIndex];
           if (Number.isFinite(xv) && xv >= xr[0] && xv <= xr[1]) {
@@ -2023,7 +2028,6 @@
           ctx.strokeRect(drag.x, T, drag.w, ph);
         }
 
-        // Draw text box annotations
         annotationBoxes = [];
         if (annotations.length) {
           ctx.save();
@@ -2120,22 +2124,18 @@
         out.height = headerH + canvas.height + bottomLegendH;
         const octx = out.getContext('2d');
 
-        // Background matches .card (--panel)
         octx.fillStyle = '#191e26';
         octx.fillRect(0, 0, out.width, out.height);
 
-        // Title matches .plot-title on screen
         octx.fillStyle = '#e9eef5';
         octx.font = `${titleWeight} ${titleSizePx * dpr}px ${titleFamily}`;
         octx.textBaseline = 'middle';
         octx.textAlign = 'left';
         octx.fillText(chartTitle, padX, headerH / 2);
 
-        // Plot canvas
         const plotX = (isSideLegend && legendPos === 'left') ? sideLegendW : 0;
         octx.drawImage(canvas, plotX, headerH);
 
-        // Legend matches current screen layout (left, right, or bottom)
         if (good.length) {
           octx.font = `${12 * dpr}px ${axisLabelStyle.font}`;
           octx.textBaseline = 'middle';
@@ -2284,7 +2284,6 @@
         $('status').textContent = `Loaded preset “${$('preset-list').value}”.`;
       }
 
-      // Axis manager actions
       $('add-axis').addEventListener('click', () => {
         axisSeq = Math.max(axisSeq, nextAxisSeq(axes));
         let id = `y${axisSeq++}`;
@@ -2318,7 +2317,6 @@
         persistAxes(); renderAxisManager(); draw();
       });
 
-      // Controls & canvas events
       xsel.addEventListener('change', () => {
         if (!/ns$/i.test(headers[Number(xsel.value)] || '')) seconds.checked = false;
         xRange = null; hoverIndex = -1; buildControls(); draw();
