@@ -1,0 +1,2683 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Local CSV Plotter</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101318;
+      --panel: #191e26;
+      --panel-alt: #242b36;
+      --line: #303846;
+      --line-strong: #3c4655;
+      --muted: #9ba7b7;
+      --text: #e9eef5;
+      --accent: #68a7ff;
+      --warn: #ffd479;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    header {
+      padding: 20px 28px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    h1 { font-size: 20px; margin: 0; }
+    header p { margin: 3px 0 0; color: var(--muted); }
+
+    main {
+      max-width: 1560px;
+      margin: auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-self: start;
+    }
+
+    .drop {
+      border: 1px dashed #637187;
+      border-radius: 10px;
+      padding: 18px 14px;
+      text-align: center;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .drop.over {
+      border-color: var(--accent);
+      background: #202b39;
+    }
+
+    .drop strong {
+      color: var(--text);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .drop input { display: none; }
+
+    button, select, input[type="text"], input[type="search"], input[type="number"] {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font: inherit;
+    }
+
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled, select:disabled, input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .row label { color: var(--muted); }
+    select { max-width: 100%; min-width: 0; }
+    .grow { flex: 1; min-width: 0; }
+
+    .file-name {
+      color: var(--muted);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+      margin-top: 10px;
+    }
+
+    .section-title {
+      font-weight: 650;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .checks {
+      max-height: 36vh;
+      overflow: auto;
+      border-top: 1px solid var(--line);
+      margin-top: 10px;
+      padding-top: 6px;
+    }
+
+    .signal-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 2px;
+      border-radius: 5px;
+    }
+
+    .signal-row:hover { background: #202733; }
+    .signal-row.hidden { display: none; }
+
+    .signal-name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .signal-name span.label-text {
+      overflow-wrap: anywhere;
+    }
+
+    .signal-name input { accent-color: var(--accent); }
+
+    .axis-select {
+      font-size: 11px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      max-width: 82px;
+    }
+
+    .trace-color {
+      width: 24px;
+      height: 22px;
+      padding: 1px;
+      border: 1px solid var(--line-strong);
+      border-radius: 5px;
+      background: var(--panel-alt);
+      cursor: pointer;
+    }
+
+    .axis-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .axis-card {
+      background: #141820;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .axis-card-top {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .axis-card-top input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 7px;
+      font-size: 12px;
+    }
+
+    .axis-card-top select {
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+
+    .axis-card-bottom {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .axis-card-bottom label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .axis-card-bottom input[type="number"] {
+      width: 54px;
+      padding: 3px 5px;
+      font-size: 11px;
+    }
+
+    .axis-style-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .axis-style-grid label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .axis-style-grid select,
+    .axis-style-grid input[type="number"] {
+      padding: 4px 6px;
+      font-size: 12px;
+      width: 100%;
+    }
+
+    .field-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-stack label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .ann-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .ann-item {
+      background: #141820;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 7px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .ann-item span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .plot-card {
+      min-height: 640px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .plot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .plot-title { font-weight: 650; font-size: 20px; line-height: 1.25; }
+
+    .chart-body {
+      display: flex;
+      flex: 1;
+      min-height: 520px;
+      gap: 12px;
+    }
+
+    .plot-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 520px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+    }
+
+    .legend {
+      display: flex;
+      gap: 6px 12px;
+      padding: 6px;
+      overflow: auto;
+      min-width: 0;
+      align-content: flex-start;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      font-size: 12px;
+      color: #cbd4df;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      padding: 3px 6px;
+      cursor: pointer;
+    }
+
+    .legend-item:hover {
+      background: #232a35;
+      border-color: #354050;
+    }
+
+    .legend-swatch {
+      width: 16px;
+      height: 3px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .chart-body[data-legend-position="left"] #legend,
+    .chart-body[data-legend-position="right"] #legend {
+      flex: 0 0 210px;
+      flex-direction: column;
+    }
+
+    .chart-body[data-legend-position="left"] #legend { order: 0; }
+    .chart-body[data-legend-position="left"] #plot-wrap { order: 1; }
+    .chart-body[data-legend-position="right"] #legend { order: 2; }
+
+    .chart-body[data-legend-position="bottom"] { flex-direction: column; }
+    .chart-body[data-legend-position="bottom"] #legend {
+      flex: 0 0 auto;
+      flex-direction: row;
+      flex-wrap: wrap;
+      max-height: 105px;
+      border-top: 1px solid var(--line);
+    }
+
+    .status {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      min-height: 18px;
+    }
+
+    .empty {
+      height: 100%;
+      min-height: 520px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      text-align: center;
+      padding: 30px;
+    }
+
+    [hidden] { display: none !important; }
+
+    .tooltip {
+      position: absolute;
+      display: none;
+      pointer-events: none;
+      background: #0b0e12ee;
+      border: 1px solid #465366;
+      border-radius: 7px;
+      padding: 7px 9px;
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+      z-index: 3;
+    }
+
+    .context-menu,
+    .limit-popover {
+      display: none;
+      position: fixed;
+      z-index: 20;
+      background: var(--panel);
+      border: 1px solid #465366;
+      border-radius: 9px;
+      padding: 8px;
+      box-shadow: 0 10px 28px #000a;
+    }
+
+    .context-menu {
+      min-width: 190px;
+      padding: 5px;
+    }
+
+    .context-menu button {
+      display: block;
+      width: 100%;
+      border: 0;
+      text-align: left;
+      background: transparent;
+      padding: 7px 10px;
+    }
+
+    .context-menu button:hover { background: #293241; }
+
+    .limit-popover {
+      width: 220px;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .limit-popover .popover-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .limit-popover input[type="number"] {
+      width: 100%;
+    }
+
+    .picker-backdrop {
+      position: fixed;
+      inset: 0;
+      background: #080b10b8;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .picker-backdrop.open { display: flex; }
+
+    .picker-modal {
+      width: min(1040px, 96vw);
+      max-height: 86vh;
+      background: var(--panel);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      box-shadow: 0 20px 50px #000c;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .picker-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .picker-toolbar {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .group-pills {
+      padding: 8px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 76px;
+      overflow: auto;
+    }
+
+    .pill {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--panel-alt);
+      border: 1px solid var(--line-strong);
+      color: var(--muted);
+    }
+
+    .pill.active {
+      background: #233652;
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .picker-table-wrap {
+      flex: 1;
+      overflow: auto;
+      padding: 0;
+    }
+
+    .picker-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .picker-table th {
+      position: sticky;
+      top: 0;
+      background: #141922;
+      color: var(--muted);
+      font-weight: 600;
+      text-align: left;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      z-index: 1;
+    }
+
+    .picker-table td {
+      padding: 6px 12px;
+      border-bottom: 1px solid #242b36;
+      vertical-align: middle;
+    }
+
+    .picker-table tr:hover { background: #1f2633; }
+
+    .picker-alias-input {
+      width: 100%;
+      min-width: 170px;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .selected-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+      max-height: 120px;
+      overflow: auto;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: #141820;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+    }
+
+    .chip button {
+      border: 0;
+      background: transparent;
+      padding: 0 2px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .chip button:hover { color: var(--text); }
+
+    @media (max-width: 860px) {
+      main { grid-template-columns: 1fr; padding: 12px; }
+      .plot-card { min-height: 500px; }
+      .chart-body, .plot-wrap, .empty { min-height: 420px; }
+      .chart-body[data-legend-position="left"] #legend,
+      .chart-body[data-legend-position="right"] #legend { flex-basis: 140px; }
+      .checks { max-height: 230px; }
+      header { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Local CSV Plotter</h1>
+      <p>Your file stays in this browser; nothing is uploaded.</p>
+    </div>
+    <div class="hint">Drop a CSV, TSV, or text file to begin</div>
+  </header>
+
+  <main>
+    <aside class="sidebar">
+      <section class="card">
+        <div class="drop" id="drop">
+          <strong>Drop a data file here</strong>
+          or click to choose
+          <input id="file" type="file" accept=".csv,.tsv,.txt,.dat,text/csv,text/plain">
+        </div>
+        <div id="filename" class="file-name">No file loaded</div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">Horizontal axis</div>
+        <div class="row">
+          <select id="xcol" class="grow" disabled aria-label="Horizontal axis"></select>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label class="row"><input id="seconds" type="checkbox" disabled> Convert ns to s</label>
+          <label class="row"><input id="connect-gaps" type="checkbox" disabled> Connect NaN gaps</label>
+        </div>
+
+        <div class="section-title" style="margin-top:16px">
+          <span>Signals to plot</span>
+          <span class="hint" id="signal-count">0 selected</span>
+        </div>
+        <div class="row">
+          <button id="open-picker" class="grow" type="button" disabled>Choose / rename signals…</button>
+          <button id="none" type="button" disabled>Clear</button>
+        </div>
+        <div class="selected-chips" id="selected-chips"></div>
+        <div class="hint" style="margin-top:8px">
+          Opens a searchable window with group filters, bulk selection, and inline renaming.
+        </div>
+        <div class="checks" id="ys" hidden></div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <span>Y axes</span>
+          <button id="add-axis" class="btn-sm">+ Add</button>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <button id="overlay-axes" class="btn-sm">Overlay all</button>
+          <button id="stack-active-axes" class="btn-sm">Stack active</button>
+          <button id="even-axes" class="btn-sm">Even split</button>
+        </div>
+        <div class="axis-style-grid" aria-label="Axis label typography">
+          <label>
+            Label font
+            <select id="axis-font">
+              <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">System Sans</option>
+              <option value="ui-monospace, SFMono-Regular, Menlo, monospace">Monospace</option>
+              <option value="Georgia, 'Times New Roman', serif">Serif</option>
+              <option value="'Helvetica Neue', Arial, sans-serif">Helvetica / Arial</option>
+            </select>
+          </label>
+          <label>
+            Weight
+            <select id="axis-weight">
+              <option value="400">Regular (400)</option>
+              <option value="500">Medium (500)</option>
+              <option value="600">Semibold (600)</option>
+              <option value="700">Bold (700)</option>
+            </select>
+          </label>
+          <label>
+            Size (px)
+            <input id="axis-size" type="number" min="9" max="24" step="1" value="11">
+          </label>
+        </div>
+        <div class="axis-list" id="axis-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <span>Title &amp; annotations</span>
+          <button id="clear-annotations" class="btn-sm" type="button">Clear notes</button>
+        </div>
+        <div class="field-stack">
+          <label for="custom-title">Custom plot title</label>
+          <input id="custom-title" type="text" placeholder="Auto (Signals vs. X)">
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="add-annotation-mode" class="btn-sm grow" type="button">+ Add text box</button>
+        </div>
+        <div class="hint" style="margin-top:6px" id="ann-hint">
+          Click "+ Add text box", then click on the plot to place it. Drag boxes to move; double-click to edit.
+        </div>
+        <div class="ann-list" id="ann-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">Signal presets</div>
+        <select id="preset-list" style="width:100%" aria-label="Saved signal presets">
+          <option value="">No saved presets</option>
+        </select>
+        <div class="row" style="margin-top:9px">
+          <input id="preset-name" class="grow" type="text" placeholder="Preset name">
+          <button id="save-preset" disabled>Save</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="load-preset" disabled>Load</button>
+          <button id="delete-preset" disabled>Delete</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="export-presets">Export JSON</button>
+          <button id="import-presets">Import JSON</button>
+          <input id="import-presets-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <div class="hint" style="margin-top:9px">Presets are stored in this browser's local storage.</div>
+      </section>
+    </aside>
+
+    <section class="card plot-card">
+      <div class="plot-head">
+        <div>
+          <div class="plot-title" id="chart-title">Plot</div>
+          <div class="hint" id="chart-subtitle">Choose a file to view its data.</div>
+        </div>
+        <div class="row">
+          <label for="legend-position">Legend</label>
+          <select id="legend-position" aria-label="Legend position">
+            <option value="bottom">Bottom</option>
+            <option value="right">Right</option>
+            <option value="left">Left</option>
+          </select>
+          <button id="reset" disabled>Reset zoom</button>
+          <button id="auto-y" disabled>Auto Y</button>
+          <button id="png" disabled>Save PNG</button>
+        </div>
+      </div>
+
+      <div class="chart-body" id="chart-body" data-legend-position="bottom">
+        <div class="plot-wrap" id="plot-wrap">
+          <div class="empty" id="empty">Load a CSV file to create an interactive plot.</div>
+          <canvas id="canvas" hidden></canvas>
+          <div class="tooltip" id="tooltip"></div>
+        </div>
+        <div class="legend" id="legend" aria-label="Trace legend"></div>
+      </div>
+
+      <div class="status" id="status"></div>
+    </section>
+  <div class="picker-backdrop" id="signal-picker" role="dialog" aria-modal="true" aria-label="Signal picker and renamer">
+    <div class="picker-modal">
+      <div class="picker-head">
+        <div>
+          <div style="font-weight:650;font-size:15px">Signal Picker &amp; Renamer</div>
+          <div class="hint" id="picker-summary">0 of 0 signals selected</div>
+        </div>
+        <button id="close-picker" type="button" class="btn-sm">Done</button>
+      </div>
+      <div class="picker-toolbar">
+        <input id="signal-filter" class="grow" type="search" placeholder="Filter by CSV name or alias…" aria-label="Filter signals">
+        <label class="row hint" style="cursor:pointer"><input id="filter-selected-only" type="checkbox"> Selected only</label>
+        <label class="row hint" style="cursor:pointer"><input id="filter-renamed-only" type="checkbox"> Renamed only</label>
+        <button id="all" type="button" class="btn-sm">Select visible</button>
+        <button id="invert-visible" type="button" class="btn-sm">Invert visible</button>
+        <button id="clear-visible" type="button" class="btn-sm">Clear visible</button>
+        <button id="reset-aliases" type="button" class="btn-sm">Reset all names</button>
+      </div>
+      <div class="group-pills" id="group-pills"></div>
+      <div class="picker-table-wrap">
+        <table class="picker-table">
+          <thead>
+            <tr>
+              <th style="width:44px">Plot</th>
+              <th>CSV column</th>
+              <th>Display name (alias)</th>
+              <th style="width:125px">Axis</th>
+              <th style="width:62px">Color</th>
+              <th style="width:70px">Name</th>
+            </tr>
+          </thead>
+          <tbody id="picker-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  </main>
+
+  <div class="context-menu" id="axis-menu"></div>
+
+  <div class="limit-popover" id="limit-popover" role="dialog" aria-label="Edit Y axis limit">
+    <div class="popover-title" id="limit-title">Set Y-axis limit</div>
+    <input id="limit-input" type="number" step="any" placeholder="Auto">
+    <div class="row">
+      <button id="limit-apply" class="grow">Apply</button>
+      <button id="limit-auto">Auto</button>
+      <button id="limit-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+
+      const fileInput = $('file');
+      const drop = $('drop');
+      const xsel = $('xcol');
+      const seconds = $('seconds');
+      const connectGaps = $('connect-gaps');
+      const signalFilter = $('signal-filter');
+      const ys = $('ys');
+      const axisListEl = $('axis-list');
+      const canvas = $('canvas');
+      const ctx = canvas.getContext('2d');
+      const tip = $('tooltip');
+      const limitPopover = $('limit-popover');
+      const limitInput = $('limit-input');
+      const axisMenu = $('axis-menu');
+
+      const COLOR_PALETTE = [
+        '#69a7ff', '#ff8177', '#67d49b', '#d3a3ff', '#ffc76a',
+        '#56d5dc', '#f18ac3', '#b5d572', '#a7b5ff', '#ff9f5a'
+      ];
+      const PRESET_KEY = 'localCsvPlotter.presets.v1';
+      const TRACE_COLOR_KEY = 'localCsvPlotter.traceColors.v1';
+      const SIGNAL_ALIAS_KEY = 'localCsvPlotter.signalAliases.v1';
+      const LEGEND_POS_KEY = 'localCsvPlotter.legendPosition.v1';
+      const AXES_KEY = 'localCsvPlotter.axes.v1';
+      const AXIS_STYLE_KEY = 'localCsvPlotter.axisLabelStyle.v1';
+      const TITLE_KEY = 'localCsvPlotter.customTitle.v1';
+      const ANNOTATIONS_KEY = 'localCsvPlotter.annotations.v1';
+
+      const PLOT_TOP = 18;
+      const PLOT_BOTTOM = 54;
+      const LANE_WIDTH = 68;
+      const STACK_GAP = 14;
+      const MIN_SPAN_RATIO = 1e-9;
+
+      let headers = [];
+      let columns = [];
+      let rowCount = 0;
+      let numeric = [];
+      let cachedX = null;
+      let cachedXSorted = false;
+      let cachedXBounds = [0, 1];
+      let xRange = null;
+      let drag = null;
+      let hoverIndex = -1;
+      let pendingAxisEdit = null;
+      let activeLimitEdit = null;
+      let traceColors = {};
+      let signalAliases = {};
+      let activeGroupPrefix = '';
+      let signalAxis = {}; // signalName -> axisId
+      let axes = defaultAxes();
+      let axisSeq = 3;
+      let lastLayout = null; // computed during draw() for hit-testing
+      let axisLabelStyle = {
+        font: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        weight: '400',
+        size: 11
+      };
+      let customTitle = '';
+      let annotations = []; // { id, text, xFrac, yFrac }
+      let placingAnnotation = false;
+      let draggingAnnotation = null; // { id, offsetX, offsetY }
+      let annotationBoxes = []; // { id, x, y, w, h } in canvas CSS px
+      let annSeq = 1;
+      try { customTitle = localStorage.getItem(TITLE_KEY) || ''; } catch {}
+      try {
+        const savedAnn = JSON.parse(localStorage.getItem(ANNOTATIONS_KEY) || '[]');
+        if (Array.isArray(savedAnn)) {
+          annotations = savedAnn
+            .filter(a => a && typeof a.text === 'string')
+            .map((a, idx) => ({
+              id: String(a.id || `ann-${idx + 1}`),
+              text: a.text,
+              xFrac: clamp(Number(a.xFrac ?? 0.5), 0.02, 0.98),
+              yFrac: clamp(Number(a.yFrac ?? 0.15), 0.02, 0.98)
+            }));
+          annSeq = annotations.length + 1;
+        }
+      } catch {}
+
+      try {
+        const savedStyle = JSON.parse(localStorage.getItem(AXIS_STYLE_KEY) || 'null');
+        if (savedStyle && typeof savedStyle === 'object') {
+          axisLabelStyle = {
+            font: savedStyle.font || axisLabelStyle.font,
+            weight: String(savedStyle.weight || axisLabelStyle.weight),
+            size: clamp(Number(savedStyle.size ?? axisLabelStyle.size), 9, 24)
+          };
+        }
+      } catch {}
+
+      function axisFontCss(sizeOverride) {
+        const sz = sizeOverride ?? axisLabelStyle.size;
+        return `${axisLabelStyle.weight} ${sz}px ${axisLabelStyle.font}`;
+      }
+
+      function syncAxisStyleControls() {
+        $('axis-font').value = axisLabelStyle.font;
+        $('axis-weight').value = axisLabelStyle.weight;
+        $('axis-size').value = String(axisLabelStyle.size);
+      }
+
+      function persistAxisStyle() {
+        try { localStorage.setItem(AXIS_STYLE_KEY, JSON.stringify(axisLabelStyle)); } catch {}
+      }
+
+      function currentChartTitle() {
+        if (customTitle.trim()) return customTitle.trim();
+        if (headers.length) return 'Signals vs. ' + headers[Number(xsel.value)];
+        return 'Plot';
+      }
+
+      function syncChartTitle() {
+        $('chart-title').textContent = currentChartTitle();
+      }
+
+      function persistAnnotations() {
+        try { localStorage.setItem(ANNOTATIONS_KEY, JSON.stringify(annotations)); } catch {}
+      }
+
+      function renderAnnotationList() {
+        const list = $('ann-list');
+        list.replaceChildren();
+        annotations.forEach(ann => {
+          const item = document.createElement('div');
+          item.className = 'ann-item';
+
+          const textEl = document.createElement('span');
+          textEl.textContent = ann.text;
+          textEl.title = ann.text;
+
+          const actions = document.createElement('div');
+          actions.className = 'row';
+          actions.style.gap = '4px';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn-sm';
+          editBtn.textContent = 'Edit';
+          editBtn.addEventListener('click', () => editAnnotation(ann.id));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-sm';
+          delBtn.textContent = '×';
+          delBtn.title = 'Delete annotation';
+          delBtn.addEventListener('click', () => {
+            annotations = annotations.filter(a => a.id !== ann.id);
+            persistAnnotations();
+            renderAnnotationList();
+            draw();
+          });
+
+          actions.append(editBtn, delBtn);
+          item.append(textEl, actions);
+          list.append(item);
+        });
+      }
+
+      function editAnnotation(id) {
+        const ann = annotations.find(a => a.id === id);
+        if (!ann) return;
+        const next = prompt('Edit annotation text:', ann.text);
+        if (next === null) return;
+        const trimmed = next.trim();
+        if (!trimmed) {
+          annotations = annotations.filter(a => a.id !== id);
+        } else {
+          ann.text = trimmed;
+        }
+        persistAnnotations();
+        renderAnnotationList();
+        draw();
+      }
+
+      function detectAnnotationHit(x, y) {
+        for (let i = annotationBoxes.length - 1; i >= 0; i--) {
+          const b = annotationBoxes[i];
+          if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.id;
+        }
+        return null;
+      }
+
+      function defaultAxes() {
+        return [
+          { id: 'y1', label: 'Y1', side: 'left', topPct: 0, heightPct: 100, min: null, max: null },
+          { id: 'y2', label: 'Y2', side: 'right', topPct: 0, heightPct: 100, min: null, max: null }
+        ];
+      }
+
+      function nextAxisSeq(list) {
+        let maxNum = 0;
+        for (const a of list || []) {
+          const m = /^y(\d+)$/i.exec(String(a.id || ''));
+          if (m) maxNum = Math.max(maxNum, Number(m[1]));
+        }
+        return maxNum + 1;
+      }
+
+      function cloneAxes(list) {
+        if (!Array.isArray(list) || !list.length) return defaultAxes();
+        return list.map((a, idx) => {
+          const topPct = clamp(Number(a.topPct ?? 0), 0, 95);
+          const heightPct = clamp(Number(a.heightPct ?? 100), 5, Math.max(5, 100 - topPct));
+          return {
+            id: String(a.id || `y${idx + 1}`),
+            label: String(a.label || a.id || `Y${idx + 1}`),
+            side: a.side === 'right' ? 'right' : 'left',
+            topPct,
+            heightPct,
+            min: Number.isFinite(a.min) ? a.min : null,
+            max: Number.isFinite(a.max) ? a.max : null
+          };
+        });
+      }
+
+      function clamp(v, lo, hi) {
+        return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo;
+      }
+
+      try { traceColors = JSON.parse(localStorage.getItem(TRACE_COLOR_KEY) || '{}'); } catch { traceColors = {}; }
+      try { signalAliases = JSON.parse(localStorage.getItem(SIGNAL_ALIAS_KEY) || '{}'); } catch { signalAliases = {}; }
+      try {
+        const savedAxes = JSON.parse(localStorage.getItem(AXES_KEY) || 'null');
+        if (Array.isArray(savedAxes) && savedAxes.length) {
+          axes = cloneAxes(savedAxes);
+          axisSeq = nextAxisSeq(axes);
+        }
+      } catch {}
+
+      function persistAxes() {
+        try { localStorage.setItem(AXES_KEY, JSON.stringify(axes)); } catch {}
+      }
+
+      function getAxis(id) {
+        return axes.find(a => a.id === id) || axes[0];
+      }
+
+      function getSignalAxisId(name) {
+        const id = signalAxis[name];
+        if (id && axes.some(a => a.id === id)) return id;
+        return axes[0]?.id || 'y1';
+      }
+
+      function getSignalLabel(name) {
+        const alias = (signalAliases[name] || '').trim();
+        return alias || name;
+      }
+
+      function persistAliases() {
+        try { localStorage.setItem(SIGNAL_ALIAS_KEY, JSON.stringify(signalAliases)); } catch {}
+      }
+
+      function getTraceColor(name) {
+        if (/^#[0-9a-f]{6}$/i.test(traceColors[name] || '')) return traceColors[name];
+        let hash = 0;
+        for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+        return COLOR_PALETTE[hash % COLOR_PALETTE.length];
+      }
+
+      function setLegendPosition(position, persist = true) {
+        if (!['left', 'right', 'bottom'].includes(position)) position = 'bottom';
+        $('chart-body').dataset.legendPosition = position;
+        $('legend-position').value = position;
+        if (persist) {
+          try { localStorage.setItem(LEGEND_POS_KEY, position); } catch {}
+        }
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, c => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function nice(v) {
+        if (!Number.isFinite(v)) return '';
+        const a = Math.abs(v);
+        return a >= 10000 || (a > 0 && a < 0.001)
+          ? v.toExponential(2)
+          : Number(v.toPrecision(5)).toString();
+      }
+
+      function parseCSV(text) {
+        text = text.replace(/^\uFEFF/, '');
+        const sample = text.slice(0, 12000);
+        let delim = ',';
+        let best = -1;
+
+        for (const d of [',', '\t', ';', '|']) {
+          let q = false, n = 0, lines = 0, max = 0;
+          for (let i = 0; i < sample.length; i++) {
+            const c = sample[i];
+            if (c === '"') {
+              if (q && sample[i + 1] === '"') i++;
+              else q = !q;
+            } else if (!q && c === d) {
+              n++;
+            } else if (!q && c === '\n') {
+              max = Math.max(max, n);
+              n = 0;
+              lines++;
+              if (lines > 10) break;
+            }
+          }
+          max = Math.max(max, n);
+          if (max > best) { best = max; delim = d; }
+        }
+
+        const out = [];
+        let row = [], cell = '', q = false;
+        for (let i = 0; i < text.length; i++) {
+          const c = text[i];
+          if (c === '"') {
+            if (q && text[i + 1] === '"') { cell += '"'; i++; }
+            else q = !q;
+          } else if (c === delim && !q) {
+            row.push(cell); cell = '';
+          } else if ((c === '\n' || c === '\r') && !q) {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            row.push(cell);
+            if (row.some(v => v.trim() !== '')) out.push(row);
+            row = []; cell = '';
+          } else {
+            cell += c;
+          }
+        }
+        row.push(cell);
+        if (row.some(v => v.trim() !== '')) out.push(row);
+        if (!out.length) return { headers: [], columns: [], rowCount: 0 };
+
+        const h = out[0].map((v, i) => v.trim() || `Column ${i + 1}`);
+        const nRows = out.length - 1;
+        const cols = h.map(() => new Float64Array(nRows));
+        for (let r = 0; r < nRows; r++) {
+          const src = out[r + 1];
+          for (let c = 0; c < h.length; c++) {
+            const s = (src[c] ?? '').trim();
+            if (!s) cols[c][r] = NaN;
+            else {
+              const num = Number(s);
+              cols[c][r] = Number.isFinite(num) ? num : NaN;
+            }
+          }
+        }
+        return { headers: h, columns: cols, rowCount: nRows };
+      }
+
+      function computeBounds(arr) {
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < arr.length; i++) {
+          const x = arr[i];
+          if (Number.isFinite(x)) {
+            if (x < lo) lo = x;
+            if (x > hi) hi = x;
+          }
+        }
+        if (!Number.isFinite(lo)) return [0, 1];
+        if (lo === hi) {
+          const d = Math.abs(lo) * 0.05 || 1;
+          return [lo - d, hi + d];
+        }
+        const pad = (hi - lo) * 0.035;
+        return [lo - pad, hi + pad];
+      }
+
+      function refreshXCache() {
+        if (!headers.length) {
+          cachedX = new Float64Array(0);
+          cachedXSorted = false;
+          cachedXBounds = [0, 1];
+          return;
+        }
+        const xc = Number(xsel.value);
+        const raw = columns[xc];
+        const scale = seconds.checked ? 1e-9 : 1;
+        const arr = new Float64Array(raw.length);
+        let prev = -Infinity, sorted = true;
+        for (let i = 0; i < raw.length; i++) {
+          const v = raw[i] * scale;
+          arr[i] = v;
+          if (sorted) {
+            if (!Number.isFinite(v) || v < prev) sorted = false;
+            else prev = v;
+          }
+        }
+        cachedX = arr;
+        cachedXSorted = sorted;
+        cachedXBounds = computeBounds(arr);
+      }
+
+      function findNearestIndex(targetX) {
+        const xs = cachedX;
+        const n = xs.length;
+        if (!n) return -1;
+        if (cachedXSorted) {
+          let lo = 0, hi = n - 1;
+          while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            const v = xs[mid];
+            if (!Number.isFinite(v) || v < targetX) lo = mid + 1;
+            else hi = mid;
+          }
+          let best = -1, bestDist = Infinity;
+          for (let i = Math.max(0, lo - 2); i <= Math.min(n - 1, lo + 2); i++) {
+            const v = xs[i];
+            if (Number.isFinite(v)) {
+              const d = Math.abs(v - targetX);
+              if (d < bestDist) { bestDist = d; best = i; }
+            }
+          }
+          if (best >= 0) return best;
+        }
+        let best = -1, bestDist = Infinity;
+        for (let i = 0; i < n; i++) {
+          const v = xs[i];
+          if (Number.isFinite(v)) {
+            const d = Math.abs(v - targetX);
+            if (d < bestDist) { bestDist = d; best = i; }
+          }
+        }
+        return best;
+      }
+
+      function selected() {
+        return [...ys.querySelectorAll('.signal-name input:checked')].map(c => Number(c.value));
+      }
+
+      function zeroBoundsForCols(colIndices) {
+        let lo = Infinity, hi = -Infinity;
+        for (const c of colIndices) {
+          const arr = columns[c];
+          for (let i = 0; i < arr.length; i++) {
+            const x = arr[i];
+            if (Number.isFinite(x)) {
+              if (x < lo) lo = x;
+              if (x > hi) hi = x;
+            }
+          }
+        }
+        if (!Number.isFinite(lo) || (lo === 0 && hi === 0)) return [-1, 1];
+        const pad = (hi - lo) * 0.035 || Math.max(Math.abs(hi), Math.abs(lo)) * 0.035;
+        return [Math.min(0, lo - pad), Math.max(0, hi + pad)];
+      }
+
+      function axisRange(axis, colIndices) {
+        const auto = zeroBoundsForCols(colIndices);
+        const lo = Number.isFinite(axis.min) ? axis.min : auto[0];
+        const hi = Number.isFinite(axis.max) ? axis.max : auto[1];
+        return hi > lo ? [lo, hi] : auto;
+      }
+
+      function renderAxisManager() {
+        axisListEl.replaceChildren();
+        axes.forEach(ax => {
+          const card = document.createElement('div');
+          card.className = 'axis-card';
+
+          const top = document.createElement('div');
+          top.className = 'axis-card-top';
+
+          const labelInp = document.createElement('input');
+          labelInp.type = 'text';
+          labelInp.value = ax.label;
+          labelInp.title = 'Axis label';
+          labelInp.addEventListener('change', () => {
+            ax.label = labelInp.value.trim() || ax.id.toUpperCase();
+            persistAxes();
+            refreshAxisSelects();
+            draw();
+          });
+
+          const sideSel = document.createElement('select');
+          sideSel.innerHTML = '<option value="left">Left</option><option value="right">Right</option>';
+          sideSel.value = ax.side;
+          sideSel.addEventListener('change', () => {
+            ax.side = sideSel.value;
+            persistAxes();
+            refreshAxisSelects();
+            draw();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-sm';
+          delBtn.textContent = '×';
+          delBtn.title = 'Delete axis';
+          delBtn.disabled = axes.length <= 1;
+          delBtn.addEventListener('click', () => {
+            if (axes.length <= 1) return;
+            const fallback = axes.find(a => a.id !== ax.id)?.id || 'y1';
+            axes = axes.filter(a => a.id !== ax.id);
+            for (const k of Object.keys(signalAxis)) {
+              if (signalAxis[k] === ax.id) signalAxis[k] = fallback;
+            }
+            persistAxes();
+            renderAxisManager();
+            refreshAxisSelects();
+            draw();
+          });
+
+          top.append(labelInp, sideSel, delBtn);
+
+          const bottom = document.createElement('div');
+          bottom.className = 'axis-card-bottom';
+
+          const topLbl = document.createElement('label');
+          topLbl.textContent = 'Top%';
+          const topInp = document.createElement('input');
+          topInp.type = 'number';
+          topInp.min = '0';
+          topInp.max = '95';
+          topInp.step = '1';
+          topInp.value = String(Math.round(ax.topPct));
+          const hInp = document.createElement('input');
+          topInp.addEventListener('change', () => {
+            ax.topPct = clamp(Number(topInp.value), 0, 95);
+            ax.heightPct = clamp(ax.heightPct, 5, Math.max(5, 100 - ax.topPct));
+            topInp.value = String(Math.round(ax.topPct));
+            hInp.value = String(Math.round(ax.heightPct));
+            hInp.max = String(Math.round(Math.max(5, 100 - ax.topPct)));
+            persistAxes();
+            draw();
+          });
+          topLbl.append(topInp);
+
+          const hLbl = document.createElement('label');
+          hLbl.textContent = 'H%';
+          hInp.type = 'number';
+          hInp.min = '5';
+          hInp.max = String(Math.round(Math.max(5, 100 - ax.topPct)));
+          hInp.step = '1';
+          hInp.value = String(Math.round(ax.heightPct));
+          hInp.addEventListener('change', () => {
+            const maxH = Math.max(5, 100 - ax.topPct);
+            ax.heightPct = clamp(Number(hInp.value), 5, maxH);
+            hInp.value = String(Math.round(ax.heightPct));
+            persistAxes();
+            draw();
+          });
+          hLbl.append(hInp);
+
+          bottom.append(topLbl, hLbl);
+          card.append(top, bottom);
+          axisListEl.append(card);
+        });
+      }
+
+      function refreshAxisSelects() {
+        ys.querySelectorAll('.signal-row').forEach(row => {
+          const name = row.dataset.signal;
+          const sel = row.querySelector('.axis-select');
+          if (!sel) return;
+          const cur = getSignalAxisId(name);
+          sel.innerHTML = '';
+          axes.forEach(ax => {
+            const o = document.createElement('option');
+            o.value = ax.id;
+            o.textContent = `${ax.label} (${ax.side === 'right' ? 'R' : 'L'})`;
+            sel.append(o);
+          });
+          sel.value = cur;
+        });
+      }
+
+      function renderSelectedSummary(indices) {
+        $('signal-count').textContent = `${indices.length} selected`;
+        const chips = $('selected-chips');
+        chips.replaceChildren();
+        indices.forEach(i => {
+          const name = headers[i];
+          const disp = getSignalLabel(name);
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.title = disp !== name ? `${disp} (CSV: ${name})` : name;
+          const txt = document.createElement('span');
+          txt.textContent = disp;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = '×';
+          btn.title = `Remove ${disp}`;
+          btn.addEventListener('click', () => {
+            const cb = ys.querySelector(`.signal-name input[value="${i}"]`);
+            if (cb) { cb.checked = false; hoverIndex = -1; draw(); }
+          });
+          chip.append(txt, btn);
+          chips.append(chip);
+        });
+      }
+
+      function renderLegend(indices) {
+        renderSelectedSummary(indices);
+        const legend = $('legend');
+        legend.replaceChildren();
+        indices.forEach(i => {
+          const name = headers[i];
+          const disp = getSignalLabel(name);
+          const ax = getAxis(getSignalAxisId(name));
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'legend-item';
+          item.title = `Click to hide ${disp}${disp !== name ? ` (${name})` : ''}`;
+          const swatch = document.createElement('span');
+          swatch.className = 'legend-swatch';
+          swatch.style.backgroundColor = getTraceColor(name);
+          const label = document.createElement('span');
+          label.textContent = `${disp} [${ax.label}]`;
+          item.append(swatch, label);
+          item.addEventListener('click', () => {
+            const cb = ys.querySelector(`.signal-name input[value="${i}"]`);
+            if (cb) { cb.checked = false; hoverIndex = -1; draw(); }
+          });
+          legend.append(item);
+        });
+      }
+
+      function buildGroupPills() {
+        const pillsEl = $('group-pills');
+        pillsEl.replaceChildren();
+        const counts = new Map();
+        const xIdx = Number(xsel.value);
+        headers.forEach((h, i) => {
+          if (!numeric[i] || i === xIdx) return;
+          const m = /^([A-Za-z0-9]+[_.:/-])/.exec(h);
+          if (m) counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+        });
+        const groups = [...counts.entries()].filter(([, cnt]) => cnt >= 2).sort((a, b) => b[1] - a[1]);
+
+        const makePill = (label, prefix) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pill' + (activeGroupPrefix === prefix ? ' active' : '');
+          btn.textContent = label;
+          btn.addEventListener('click', () => {
+            activeGroupPrefix = prefix;
+            buildGroupPills();
+            renderPickerTable();
+          });
+          pillsEl.append(btn);
+        };
+
+        makePill('All groups', '');
+        groups.forEach(([prefix, cnt]) => makePill(`${prefix} (${cnt})`, prefix));
+      }
+
+      function renderPickerTable() {
+        const tbody = $('picker-tbody');
+        tbody.replaceChildren();
+        const q = signalFilter.value.trim().toLowerCase();
+        const selectedOnly = $('filter-selected-only').checked;
+        const renamedOnly = $('filter-renamed-only').checked;
+        const xIdx = Number(xsel.value);
+        const checkedSet = new Set(selected());
+        let visibleCount = 0;
+
+        headers.forEach((h, i) => {
+          if (!numeric[i] || i === xIdx) return;
+          const alias = (signalAliases[h] || '').trim();
+          const isChecked = checkedSet.has(i);
+          if (activeGroupPrefix && !h.startsWith(activeGroupPrefix)) return;
+          if (selectedOnly && !isChecked) return;
+          if (renamedOnly && !alias) return;
+          if (q && !h.toLowerCase().includes(q) && !alias.toLowerCase().includes(q)) return;
+          visibleCount++;
+
+          const tr = document.createElement('tr');
+
+          const tdCheck = document.createElement('td');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = isChecked;
+          cb.addEventListener('change', () => {
+            const sideCb = ys.querySelector(`.signal-name input[value="${i}"]`);
+            if (sideCb) sideCb.checked = cb.checked;
+            hoverIndex = -1;
+            draw();
+            updatePickerSummary(visibleCount);
+          });
+          tdCheck.append(cb);
+
+          const tdRaw = document.createElement('td');
+          tdRaw.textContent = h;
+          tdRaw.style.fontFamily = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+          tdRaw.style.fontSize = '12px';
+          tdRaw.style.color = '#9ba7b7';
+
+          const tdAlias = document.createElement('td');
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'picker-alias-input';
+          inp.value = signalAliases[h] || '';
+          inp.placeholder = h;
+          inp.addEventListener('input', () => {
+            const val = inp.value.trim();
+            if (val) signalAliases[h] = val;
+            else delete signalAliases[h];
+            persistAliases();
+            draw();
+          });
+          tdAlias.append(inp);
+
+          const tdAxis = document.createElement('td');
+          const sel = document.createElement('select');
+          sel.className = 'axis-select';
+          sel.style.maxWidth = '100%';
+          axes.forEach(ax => {
+            const o = document.createElement('option');
+            o.value = ax.id;
+            o.textContent = `${ax.label} (${ax.side === 'right' ? 'R' : 'L'})`;
+            sel.append(o);
+          });
+          sel.value = getSignalAxisId(h);
+          sel.addEventListener('change', () => {
+            signalAxis[h] = sel.value;
+            refreshAxisSelects();
+            draw();
+          });
+          tdAxis.append(sel);
+
+          const tdColor = document.createElement('td');
+          const col = document.createElement('input');
+          col.type = 'color';
+          col.className = 'trace-color';
+          col.value = getTraceColor(h);
+          col.addEventListener('input', () => {
+            traceColors[h] = col.value;
+            try { localStorage.setItem(TRACE_COLOR_KEY, JSON.stringify(traceColors)); } catch {}
+            draw();
+          });
+          tdColor.append(col);
+
+          const tdReset = document.createElement('td');
+          const rst = document.createElement('button');
+          rst.type = 'button';
+          rst.className = 'btn-sm';
+          rst.textContent = 'Reset';
+          rst.title = 'Revert to original CSV column name';
+          rst.addEventListener('click', () => {
+            delete signalAliases[h];
+            inp.value = '';
+            persistAliases();
+            draw();
+          });
+          tdReset.append(rst);
+
+          tr.append(tdCheck, tdRaw, tdAlias, tdAxis, tdColor, tdReset);
+          tbody.append(tr);
+        });
+
+        updatePickerSummary(visibleCount);
+      }
+
+      function updatePickerSummary(visibleCount) {
+        const total = headers.filter((h, i) => numeric[i] && i !== Number(xsel.value)).length;
+        const selCount = selected().length;
+        $('picker-summary').textContent = `${selCount} selected · ${visibleCount} shown · ${total} numeric signals`;
+      }
+
+      function applySignalFilter() {
+        const q = signalFilter.value.trim().toLowerCase();
+        ys.querySelectorAll('.signal-row').forEach(row => {
+          const match = !q || row.dataset.signal.toLowerCase().includes(q);
+          row.classList.toggle('hidden', !match);
+        });
+      }
+
+      function buildControls() {
+        const previousX = xsel.options.length ? xsel.options[xsel.selectedIndex]?.textContent : null;
+        const previousY = new Set(selected().map(i => headers[i]));
+        const previousSeconds = seconds.checked;
+
+        xsel.innerHTML = '';
+        headers.forEach((h, i) => {
+          const o = document.createElement('option');
+          o.value = i;
+          o.textContent = h;
+          xsel.append(o);
+        });
+
+        const xi = headers.findIndex(h => /elapsed_ns|time_ns|timestamp_ns/i.test(h));
+        const preferred = headers.indexOf(previousX);
+        xsel.value = preferred >= 0 ? preferred : (xi >= 0 ? xi : Math.max(0, headers.findIndex((_, i) => numeric[i])));
+        xsel.disabled = false;
+
+        const xName = headers[Number(xsel.value)] || '';
+        seconds.disabled = !/ns$/i.test(xName);
+        seconds.checked = seconds.disabled ? false : (previousX ? previousSeconds : xi >= 0);
+        connectGaps.disabled = false;
+        signalFilter.disabled = false;
+
+        ys.innerHTML = '';
+        let first = true;
+        headers.forEach((h, i) => {
+          if (!numeric[i] || i === Number(xsel.value)) return;
+          if (!signalAxis[h]) signalAxis[h] = axes[0].id;
+
+          const row = document.createElement('div');
+          row.className = 'signal-row';
+          row.dataset.signal = h;
+
+          const label = document.createElement('label');
+          label.className = 'signal-name';
+
+          const visible = document.createElement('input');
+          visible.type = 'checkbox';
+          visible.value = i;
+          visible.checked = previousY.size ? previousY.has(h) : first;
+          first = false;
+          visible.addEventListener('change', () => { hoverIndex = -1; draw(); });
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'label-text';
+          nameSpan.textContent = h;
+          label.append(visible, nameSpan);
+
+          const axisSel = document.createElement('select');
+          axisSel.className = 'axis-select';
+          axisSel.title = `Assign ${h} to Y axis`;
+          axisSel.addEventListener('change', () => {
+            signalAxis[h] = axisSel.value;
+            draw();
+          });
+
+          const color = document.createElement('input');
+          color.type = 'color';
+          color.className = 'trace-color';
+          color.value = getTraceColor(h);
+          color.title = `Set ${h} trace color`;
+          color.setAttribute('aria-label', `Color for ${h}`);
+          color.addEventListener('input', () => {
+            traceColors[h] = color.value;
+            try { localStorage.setItem(TRACE_COLOR_KEY, JSON.stringify(traceColors)); } catch {}
+            draw();
+          });
+
+          row.append(label, axisSel, color);
+          row.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            axisMenu.dataset.signal = h;
+            axisMenu.innerHTML = '';
+            axes.forEach(ax => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.dataset.axisId = ax.id;
+              btn.textContent = `Assign to ${ax.label} (${ax.side === 'right' ? 'R' : 'L'})`;
+              axisMenu.append(btn);
+            });
+            axisMenu.style.left = Math.min(e.clientX, innerWidth - 205) + 'px';
+            axisMenu.style.top = Math.min(e.clientY, innerHeight - 130) + 'px';
+            axisMenu.style.display = 'block';
+          });
+          ys.append(row);
+        });
+
+        refreshAxisSelects();
+        applySignalFilter();
+        refreshXCache();
+
+        for (const id of ['all', 'none', 'reset', 'png', 'auto-y', 'save-preset', 'open-picker']) $(id).disabled = false;
+        syncChartTitle();
+        $('chart-subtitle').textContent = 'Drag to zoom · Shift+Drag to pan · Scroll to zoom · Click top/bottom Y labels to edit limits';
+      }
+
+      function loadFile(f) {
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const d = parseCSV(String(reader.result));
+            if (!d.headers.length) throw Error('No rows found.');
+            headers = d.headers;
+            columns = d.columns;
+            rowCount = d.rowCount;
+            signalAxis = {};
+            axes.forEach(a => { a.min = null; a.max = null; });
+            hoverIndex = -1;
+
+            const threshold = Math.max(2, rowCount * 0.15);
+            numeric = columns.map(col => {
+              let valid = 0;
+              for (let i = 0; i < col.length; i++) if (Number.isFinite(col[i])) valid++;
+              return valid >= threshold;
+            });
+
+            buildControls();
+            $('filename').textContent = `${f.name} · ${rowCount.toLocaleString()} rows · ${headers.length} columns`;
+            $('empty').hidden = true;
+            canvas.hidden = false;
+            xRange = null;
+            draw();
+            $('status').textContent = `Loaded ${rowCount.toLocaleString()} rows (${cachedXSorted ? 'sorted X, binary hover enabled' : 'unsorted X'}).`;
+          } catch (e) {
+            $('status').textContent = 'Could not read file: ' + e.message;
+          }
+        };
+        reader.readAsText(f);
+      }
+
+      function drawTrace(col, yMap, L, pw, xr, bridgeGaps) {
+        const xs = cachedX;
+        const ysArr = columns[col];
+        const spanX = xr[1] - xr[0];
+        if (spanX <= 0) return;
+
+        const buckets = Math.max(1, Math.floor(pw));
+        if (rowCount > buckets * 2.5) {
+          ctx.beginPath();
+          let open = false, lastPx = -1;
+          let bMin = Infinity, bMax = -Infinity, bFirst = NaN, bLast = NaN;
+
+          const flushBucket = px => {
+            if (!Number.isFinite(bMin)) {
+              if (!bridgeGaps) open = false;
+              return;
+            }
+            const yFirst = yMap(bFirst), yMin = yMap(bMin), yMax = yMap(bMax), yLast = yMap(bLast);
+            if (!open) { ctx.moveTo(L + px, yFirst); open = true; }
+            else ctx.lineTo(L + px, yFirst);
+            if (bMax !== bMin) { ctx.lineTo(L + px, yMin); ctx.lineTo(L + px, yMax); }
+            ctx.lineTo(L + px, yLast);
+          };
+
+          for (let i = 0; i < rowCount; i++) {
+            const xv = xs[i], yv = ysArr[i];
+            if (!Number.isFinite(xv) || xv < xr[0] || xv > xr[1]) continue;
+            if (!Number.isFinite(yv)) {
+              if (!bridgeGaps) {
+                if (lastPx >= 0) { flushBucket(lastPx); lastPx = -1; }
+                open = false;
+              }
+              continue;
+            }
+            const px = Math.min(buckets - 1, Math.max(0, Math.floor(((xv - xr[0]) / spanX) * buckets)));
+            if (px !== lastPx) {
+              if (lastPx >= 0) flushBucket(lastPx);
+              lastPx = px; bMin = bMax = bFirst = bLast = yv;
+            } else {
+              if (yv < bMin) bMin = yv;
+              if (yv > bMax) bMax = yv;
+              bLast = yv;
+            }
+          }
+          if (lastPx >= 0) flushBucket(lastPx);
+          ctx.stroke();
+          return;
+        }
+
+        ctx.beginPath();
+        let open = false;
+        for (let i = 0; i < rowCount; i++) {
+          const xv = xs[i], yv = ysArr[i];
+          if (!Number.isFinite(xv) || xv < xr[0] || xv > xr[1] || !Number.isFinite(yv)) {
+            if (!bridgeGaps) open = false;
+            continue;
+          }
+          const x = L + ((xv - xr[0]) / spanX) * pw;
+          const y = yMap(yv);
+          if (!open) { ctx.moveTo(x, y); open = true; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      function computePlotLayout(W, H, good) {
+        const T = PLOT_TOP;
+        const B = PLOT_BOTTOM;
+        const ph = Math.max(10, H - T - B);
+
+        // Group selected columns by axis
+        const colsByAxis = new Map();
+        axes.forEach(a => colsByAxis.set(a.id, []));
+        good.forEach(col => {
+          const axId = getSignalAxisId(headers[col]);
+          if (!colsByAxis.has(axId)) colsByAxis.set(axId, []);
+          colsByAxis.get(axId).push(col);
+        });
+
+        const activeAxes = axes.filter(a => (colsByAxis.get(a.id) || []).length > 0);
+        const leftAxes = activeAxes.filter(a => a.side === 'left');
+        const rightAxes = activeAxes.filter(a => a.side === 'right');
+
+        // Assign horizontal lanes for overlapping axes on each side
+        function assignLanes(sideAxes) {
+          const lanes = []; // array of { top, bottom } intervals per lane
+          const map = new Map();
+          sideAxes.forEach(ax => {
+            const topPct = clamp(ax.topPct, 0, 95);
+            const heightPct = clamp(ax.heightPct, 5, Math.max(5, 100 - topPct));
+            const top = T + (topPct / 100) * ph;
+            const bottom = Math.min(T + ph, T + ((topPct + heightPct) / 100) * ph);
+            let laneIdx = lanes.findIndex(lane => bottom <= lane.top + 2 || top >= lane.bottom - 2);
+            if (laneIdx === -1) {
+              laneIdx = lanes.length;
+              lanes.push({ top, bottom });
+            } else {
+              lanes[laneIdx].top = Math.min(lanes[laneIdx].top, top);
+              lanes[laneIdx].bottom = Math.max(lanes[laneIdx].bottom, bottom);
+            }
+            const gap = (top > T + 1 ? STACK_GAP / 2 : 0);
+            const gapB = (bottom < T + ph - 1 ? STACK_GAP / 2 : 0);
+            const bandTop = top + gap;
+            const bandBottom = Math.max(bandTop + 10, bottom - gapB);
+            map.set(ax.id, { lane: laneIdx, top: bandTop, bottom: bandBottom, height: bandBottom - bandTop });
+          });
+          return { laneCount: Math.max(1, lanes.length), map };
+        }
+
+        const leftInfo = assignLanes(leftAxes);
+        const rightInfo = assignLanes(rightAxes);
+
+        const L = leftAxes.length ? 26 + leftInfo.laneCount * LANE_WIDTH : 36;
+        const R = rightAxes.length ? 26 + rightInfo.laneCount * LANE_WIDTH : 22;
+        const pw = Math.max(1, W - L - R);
+
+        return { T, B, ph, L, R, pw, colsByAxis, activeAxes, leftInfo, rightInfo };
+      }
+
+      function draw() {
+        if (canvas.hidden || !headers.length) return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.round(rect.width * dpr));
+        canvas.height = Math.max(1, Math.round(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const W = rect.width;
+        const H = rect.height;
+        const good = selected();
+        const layout = computePlotLayout(W, H, good);
+        const { T, ph, L, R, pw, colsByAxis, activeAxes, leftInfo, rightInfo } = layout;
+
+        const xc = Number(xsel.value);
+        const xr = xRange || cachedXBounds;
+
+        const axisMeta = new Map();
+        activeAxes.forEach(ax => {
+          const band = ax.side === 'right' ? rightInfo.map.get(ax.id) : leftInfo.map.get(ax.id);
+          const range = axisRange(ax, colsByAxis.get(ax.id) || []);
+          const yMap = v => band.top + ((range[1] - v) / (range[1] - range[0])) * band.height;
+          axisMeta.set(ax.id, { ax, band, range, yMap });
+        });
+
+        lastLayout = { W, H, layout, axisMeta };
+        ctx.clearRect(0, 0, W, H);
+
+        // Vertical grid & X labels
+        ctx.font = axisFontCss(Math.max(9, axisLabelStyle.size - 1));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let k = 0; k <= 5; k++) {
+          const x = L + (pw * k) / 5;
+          const v = xr[0] + ((xr[1] - xr[0]) * k) / 5;
+          ctx.strokeStyle = '#303846';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, T);
+          ctx.lineTo(x, T + ph);
+          ctx.stroke();
+          ctx.fillStyle = '#9ba7b7';
+          ctx.fillText(nice(v), x, T + ph + 8);
+        }
+
+        // Draw each active axis band, grid, ticks, frame, and label
+        activeAxes.forEach(ax => {
+          const { band, range, yMap } = axisMeta.get(ax.id);
+          const isRight = ax.side === 'right';
+          const lane = band.lane;
+          const axisX = isRight ? (W - R + 12 + lane * LANE_WIDTH) : (L - 12 - lane * LANE_WIDTH);
+          const tickCount = 4;
+
+          // Horizontal grid & tick labels
+          const hasZero = 0 >= range[0] && 0 <= range[1];
+          const zy = hasZero ? yMap(0) : null;
+          ctx.lineWidth = 1;
+          for (let k = 0; k <= tickCount; k++) {
+            const v = range[1] - ((range[1] - range[0]) * k) / tickCount;
+            const y = yMap(v);
+            if (lane === 0) {
+              ctx.strokeStyle = '#303846';
+              ctx.beginPath();
+              ctx.moveTo(L, y);
+              ctx.lineTo(W - R, y);
+              ctx.stroke();
+            }
+            const isPinnedLimit = (k === 0 && Number.isFinite(ax.max)) || (k === tickCount && Number.isFinite(ax.min));
+            const tooCloseToZero = hasZero && !isPinnedLimit && Math.abs(y - zy) < 11;
+            if (!tooCloseToZero && (Math.abs(v) >= (range[1] - range[0]) * 0.015 || k === 0 || k === tickCount)) {
+              ctx.fillStyle = isPinnedLimit ? '#68a7ff' : '#9ba7b7';
+              ctx.textAlign = isRight ? 'left' : 'right';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(nice(v), axisX + (isRight ? 6 : -6), y);
+            }
+          }
+
+          // Zero line & explicit "0" tick label
+          if (hasZero) {
+            ctx.strokeStyle = '#59636e';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(L, zy);
+            ctx.lineTo(W - R, zy);
+            ctx.stroke();
+
+            ctx.fillStyle = '#cbd4df';
+            ctx.textAlign = isRight ? 'left' : 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('0', axisX + (isRight ? 6 : -6), zy);
+          }
+
+          // Axis frame line
+          ctx.strokeStyle = '#687488';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(axisX, band.top);
+          ctx.lineTo(axisX, band.bottom);
+          ctx.stroke();
+
+          // Rotated axis title
+          ctx.save();
+          ctx.translate(axisX + (isRight ? 50 : -50), band.top + band.height / 2);
+          ctx.rotate(isRight ? Math.PI / 2 : -Math.PI / 2);
+          ctx.font = axisFontCss();
+          ctx.fillStyle = '#cbd4df';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ax.label, 0, 0);
+          ctx.restore();
+        });
+
+        // Bottom X axis line & title
+        ctx.strokeStyle = '#687488';
+        ctx.beginPath();
+        ctx.moveTo(L, T + ph);
+        ctx.lineTo(W - R, T + ph);
+        ctx.stroke();
+
+        ctx.font = axisFontCss();
+        ctx.fillStyle = '#cbd4df';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(seconds.checked ? 'Time (s)' : headers[xc], L + pw / 2, H - 18);
+
+        // Clip and draw traces per axis band
+        const bridgeGaps = connectGaps.checked;
+        activeAxes.forEach(ax => {
+          const cols = colsByAxis.get(ax.id) || [];
+          if (!cols.length) return;
+          const { band, yMap } = axisMeta.get(ax.id);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(L, band.top, pw, band.height);
+          ctx.clip();
+          cols.forEach(col => {
+            ctx.strokeStyle = getTraceColor(headers[col]);
+            ctx.lineWidth = 1.7;
+            drawTrace(col, yMap, L, pw, xr, bridgeGaps);
+          });
+          ctx.restore();
+        });
+
+        // Crosshair & markers
+        if (hoverIndex >= 0 && hoverIndex < rowCount && !drag) {
+          const xv = cachedX[hoverIndex];
+          if (Number.isFinite(xv) && xv >= xr[0] && xv <= xr[1]) {
+            const hx = L + ((xv - xr[0]) / (xr[1] - xr[0])) * pw;
+            ctx.strokeStyle = '#9ba7b766';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(hx, T);
+            ctx.lineTo(hx, T + ph);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            good.forEach(col => {
+              const yv = columns[col][hoverIndex];
+              if (!Number.isFinite(yv)) return;
+              const meta = axisMeta.get(getSignalAxisId(headers[col]));
+              if (!meta) return;
+              const hy = meta.yMap(yv);
+              if (hy >= meta.band.top && hy <= meta.band.bottom) {
+                ctx.fillStyle = getTraceColor(headers[col]);
+                ctx.beginPath();
+                ctx.arc(hx, hy, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            });
+          }
+        }
+
+        if (drag && drag.mode === 'zoom') {
+          ctx.fillStyle = '#68a7ff22';
+          ctx.strokeStyle = '#68a7ff';
+          ctx.lineWidth = 1;
+          ctx.fillRect(drag.x, T, drag.w, ph);
+          ctx.strokeRect(drag.x, T, drag.w, ph);
+        }
+
+        // Draw text box annotations
+        annotationBoxes = [];
+        if (annotations.length) {
+          ctx.save();
+          ctx.font = `500 12px ${axisLabelStyle.font}`;
+          ctx.textBaseline = 'top';
+          annotations.forEach(ann => {
+            const lines = String(ann.text).split('\n');
+            const lineH = 16;
+            const padX = 9, padY = 6;
+            let maxW = 0;
+            lines.forEach(line => { maxW = Math.max(maxW, ctx.measureText(line).width); });
+            const bw = Math.max(40, maxW + padX * 2);
+            const bh = lines.length * lineH + padY * 2;
+            const bx = clamp(ann.xFrac * W - bw / 2, 4, Math.max(4, W - bw - 4));
+            const by = clamp(ann.yFrac * H - bh / 2, 4, Math.max(4, H - bh - 4));
+
+            ctx.fillStyle = '#121720ee';
+            ctx.strokeStyle = draggingAnnotation?.id === ann.id ? '#68a7ff' : '#58677d';
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#e9eef5';
+            lines.forEach((line, idx) => {
+              ctx.fillText(line, bx + padX, by + padY + idx * lineH);
+            });
+
+            annotationBoxes.push({ id: ann.id, x: bx, y: by, w: bw, h: bh });
+          });
+          ctx.restore();
+        }
+
+        renderLegend(good);
+      }
+
+      function detectLimitHit(x, y) {
+        if (!lastLayout) return null;
+        const { W, layout, axisMeta } = lastLayout;
+        const { L, R } = layout;
+        for (const [id, { ax, band }] of axisMeta.entries()) {
+          const isRight = ax.side === 'right';
+          const axisX = isRight ? (W - R + 12 + band.lane * LANE_WIDTH) : (L - 12 - band.lane * LANE_WIDTH);
+          if (Math.abs(x - axisX) <= 32) {
+            if (Math.abs(y - band.top) < 12) return { axisId: id, edge: 'max' };
+            if (Math.abs(y - band.bottom) < 12) return { axisId: id, edge: 'min' };
+          }
+        }
+        return null;
+      }
+
+      function openLimitPopover(axisId, edge, clientX, clientY) {
+        const ax = getAxis(axisId);
+        const cols = selected().filter(c => getSignalAxisId(headers[c]) === axisId);
+        const current = axisRange(ax, cols);
+        activeLimitEdit = { axisId, edge, current };
+        $('limit-title').textContent = `${ax.label} ${edge === 'min' ? 'minimum' : 'maximum'}`;
+        const existing = ax[edge];
+        limitInput.value = Number.isFinite(existing) ? String(existing) : String(current[edge === 'min' ? 0 : 1]);
+        limitPopover.style.left = Math.min(clientX, innerWidth - 235) + 'px';
+        limitPopover.style.top = Math.min(clientY, innerHeight - 130) + 'px';
+        limitPopover.style.display = 'flex';
+        limitInput.focus();
+        limitInput.select();
+      }
+
+      function closeLimitPopover() {
+        limitPopover.style.display = 'none';
+        activeLimitEdit = null;
+      }
+
+      function exportCompositePng() {
+        const dpr = devicePixelRatio || 1;
+        const chartTitle = currentChartTitle();
+        const good = selected();
+        const legendPos = $('chart-body').dataset.legendPosition || 'bottom';
+        const isSideLegend = good.length > 0 && (legendPos === 'left' || legendPos === 'right');
+
+        const titleEl = $('chart-title');
+        const titleStyle = getComputedStyle(titleEl);
+        const titleSizePx = parseFloat(titleStyle.fontSize) || 20;
+        const titleWeight = titleStyle.fontWeight || '650';
+        const titleFamily = titleStyle.fontFamily || "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
+        const padX = 20 * dpr;
+        const headerH = Math.max(48, Math.round(titleSizePx * 2.2)) * dpr;
+        const sideLegendW = isSideLegend ? 220 * dpr : 0;
+        const legendRows = good.length && !isSideLegend ? Math.max(1, Math.ceil(good.length / 4)) : 0;
+        const bottomLegendH = legendRows ? (18 + legendRows * 22) * dpr : 0;
+
+        const out = document.createElement('canvas');
+        out.width = canvas.width + sideLegendW;
+        out.height = headerH + canvas.height + bottomLegendH;
+        const octx = out.getContext('2d');
+
+        // Background matches .card (--panel)
+        octx.fillStyle = '#191e26';
+        octx.fillRect(0, 0, out.width, out.height);
+
+        // Title matches .plot-title on screen
+        octx.fillStyle = '#e9eef5';
+        octx.font = `${titleWeight} ${titleSizePx * dpr}px ${titleFamily}`;
+        octx.textBaseline = 'middle';
+        octx.textAlign = 'left';
+        octx.fillText(chartTitle, padX, headerH / 2);
+
+        // Plot canvas
+        const plotX = (isSideLegend && legendPos === 'left') ? sideLegendW : 0;
+        octx.drawImage(canvas, plotX, headerH);
+
+        // Legend matches current screen layout (left, right, or bottom)
+        if (good.length) {
+          octx.font = `${12 * dpr}px ${axisLabelStyle.font}`;
+          octx.textBaseline = 'middle';
+          if (isSideLegend) {
+            const lx = legendPos === 'left' ? padX : (canvas.width + 14 * dpr);
+            const startY = headerH + 16 * dpr;
+            good.forEach((colIdx, idx) => {
+              const y = startY + idx * 22 * dpr;
+              const ax = getAxis(getSignalAxisId(headers[colIdx]));
+              octx.fillStyle = getTraceColor(headers[colIdx]);
+              octx.fillRect(lx, y - 2 * dpr, 16 * dpr, 3 * dpr);
+              octx.fillStyle = '#cbd4df';
+              octx.fillText(`${getSignalLabel(headers[colIdx])} [${ax.label}]`, lx + 23 * dpr, y);
+            });
+          } else {
+            const cols = Math.min(4, good.length);
+            const colW = (out.width - padX * 2) / cols;
+            octx.strokeStyle = '#303846';
+            octx.lineWidth = dpr;
+            octx.beginPath();
+            octx.moveTo(0, headerH + canvas.height);
+            octx.lineTo(out.width, headerH + canvas.height);
+            octx.stroke();
+
+            good.forEach((colIdx, idx) => {
+              const r = Math.floor(idx / 4), c = idx % 4;
+              const x = padX + c * colW;
+              const y = headerH + canvas.height + (16 + r * 22) * dpr;
+              const ax = getAxis(getSignalAxisId(headers[colIdx]));
+              octx.fillStyle = getTraceColor(headers[colIdx]);
+              octx.fillRect(x, y - 2 * dpr, 16 * dpr, 3 * dpr);
+              octx.fillStyle = '#cbd4df';
+              octx.fillText(`${getSignalLabel(headers[colIdx])} [${ax.label}]`, x + 23 * dpr, y);
+            });
+          }
+        }
+
+        const a = document.createElement('a');
+        a.download = 'csv-plot.png';
+        a.href = out.toDataURL('image/png');
+        a.click();
+      }
+
+      function readPresets() {
+        try { return JSON.parse(localStorage.getItem(PRESET_KEY) || '{}'); } catch { return {}; }
+      }
+
+      function refreshPresets() {
+        const list = $('preset-list');
+        const presets = readPresets();
+        const current = list.value;
+        list.innerHTML = '';
+        const names = Object.keys(presets).sort((a, b) => a.localeCompare(b));
+        if (!names.length) {
+          const o = document.createElement('option');
+          o.value = ''; o.textContent = 'No saved presets';
+          list.append(o);
+        } else {
+          names.forEach(name => {
+            const o = document.createElement('option');
+            o.value = name; o.textContent = name;
+            list.append(o);
+          });
+        }
+        if (names.includes(current)) list.value = current;
+        const has = !!list.value;
+        $('load-preset').disabled = !has;
+        $('delete-preset').disabled = !has;
+      }
+
+      function applyPreset(p) {
+        if (!p) return;
+        const xIndex = headers.indexOf(p.x);
+        if (xIndex >= 0) { xsel.value = xIndex; buildControls(); }
+        seconds.checked = !!p.seconds && /ns$/i.test(headers[Number(xsel.value)]);
+        refreshXCache();
+
+        if (Array.isArray(p.axes) && p.axes.length) {
+          axes = cloneAxes(p.axes);
+          axisSeq = nextAxisSeq(axes);
+          persistAxes();
+          renderAxisManager();
+        } else {
+          axes = defaultAxes();
+          axisSeq = nextAxisSeq(axes);
+          if (p.limits?.left) { axes[0].min = p.limits.left.min; axes[0].max = p.limits.left.max; }
+          if (p.limits?.right) { axes[1].min = p.limits.right.min; axes[1].max = p.limits.right.max; }
+        }
+
+        signalAxis = {};
+        if (p.signalAxis && typeof p.signalAxis === 'object') {
+          Object.assign(signalAxis, p.signalAxis);
+        }
+        (p.y || []).forEach(n => { signalAxis[n] = axes[0].id; });
+        (p.y2 || []).forEach(n => { signalAxis[n] = (axes.find(a => a.side === 'right') || axes[0]).id; });
+
+        const wanted = new Set([...(p.y || []), ...(p.y2 || []), ...Object.keys(p.signalAxis || {})]);
+        if (p.colors) {
+          Object.assign(traceColors, p.colors);
+          try { localStorage.setItem(TRACE_COLOR_KEY, JSON.stringify(traceColors)); } catch {}
+        }
+        if (p.aliases && typeof p.aliases === 'object') {
+          Object.assign(signalAliases, p.aliases);
+          persistAliases();
+        }
+        if (p.legendPosition) setLegendPosition(p.legendPosition);
+        if (typeof p.customTitle === 'string') {
+          customTitle = p.customTitle;
+          $('custom-title').value = customTitle;
+          try { localStorage.setItem(TITLE_KEY, customTitle); } catch {}
+          syncChartTitle();
+        }
+        if (Array.isArray(p.annotations)) {
+          annotations = p.annotations.map((a, idx) => ({
+            id: String(a.id || `ann-${idx + 1}`),
+            text: String(a.text || ''),
+            xFrac: clamp(Number(a.xFrac ?? 0.5), 0.02, 0.98),
+            yFrac: clamp(Number(a.yFrac ?? 0.15), 0.02, 0.98)
+          })).filter(a => a.text);
+          persistAnnotations();
+          renderAnnotationList();
+        }
+        if (p.axisLabelStyle && typeof p.axisLabelStyle === 'object') {
+          axisLabelStyle = {
+            font: p.axisLabelStyle.font || axisLabelStyle.font,
+            weight: String(p.axisLabelStyle.weight || axisLabelStyle.weight),
+            size: clamp(Number(p.axisLabelStyle.size ?? axisLabelStyle.size), 9, 24)
+          };
+          persistAxisStyle();
+          syncAxisStyleControls();
+        }
+
+        ys.querySelectorAll('.signal-name input').forEach(c => {
+          const name = headers[Number(c.value)];
+          c.checked = wanted.has(name);
+        });
+        ys.querySelectorAll('.trace-color').forEach(c => {
+          const name = c.closest('.signal-row').dataset.signal;
+          c.value = getTraceColor(name);
+        });
+
+        refreshAxisSelects();
+        xRange = null;
+        hoverIndex = -1;
+        draw();
+        $('status').textContent = `Loaded preset “${$('preset-list').value}”.`;
+      }
+
+      // Axis manager actions
+      $('add-axis').addEventListener('click', () => {
+        axisSeq = Math.max(axisSeq, nextAxisSeq(axes));
+        let id = `y${axisSeq++}`;
+        while (axes.some(a => a.id === id)) id = `y${axisSeq++}`;
+        const side = axes.length % 2 === 0 ? 'left' : 'right';
+        axes.push({ id, label: id.toUpperCase(), side, topPct: 0, heightPct: 100, min: null, max: null });
+        persistAxes();
+        renderAxisManager();
+        refreshAxisSelects();
+        draw();
+      });
+
+      $('overlay-axes').addEventListener('click', () => {
+        axes.forEach(a => { a.topPct = 0; a.heightPct = 100; });
+        persistAxes(); renderAxisManager(); draw();
+      });
+
+      $('even-axes').addEventListener('click', () => {
+        const n = axes.length;
+        const h = 100 / n;
+        axes.forEach((a, i) => { a.topPct = +(i * h).toFixed(1); a.heightPct = +h.toFixed(1); });
+        persistAxes(); renderAxisManager(); draw();
+      });
+
+      $('stack-active-axes').addEventListener('click', () => {
+        const activeIds = new Set(selected().map(i => getSignalAxisId(headers[i])));
+        const targets = axes.filter(a => activeIds.has(a.id));
+        if (!targets.length) return;
+        const h = 100 / targets.length;
+        targets.forEach((a, i) => { a.topPct = +(i * h).toFixed(1); a.heightPct = +h.toFixed(1); });
+        persistAxes(); renderAxisManager(); draw();
+      });
+
+      // Controls & canvas events
+      xsel.addEventListener('change', () => {
+        if (!/ns$/i.test(headers[Number(xsel.value)] || '')) seconds.checked = false;
+        xRange = null; hoverIndex = -1; buildControls(); draw();
+      });
+      seconds.addEventListener('change', () => { xRange = null; hoverIndex = -1; refreshXCache(); draw(); });
+      connectGaps.addEventListener('change', draw);
+      signalFilter.addEventListener('input', () => { applySignalFilter(); renderPickerTable(); });
+      window.addEventListener('resize', () => { if (!canvas.hidden) draw(); });
+
+      canvas.addEventListener('dblclick', e => {
+        if (canvas.hidden) return;
+        const r = canvas.getBoundingClientRect();
+        const hitId = detectAnnotationHit(e.clientX - r.left, e.clientY - r.top);
+        if (hitId) editAnnotation(hitId);
+      });
+
+      canvas.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || !lastLayout) return;
+        const r = canvas.getBoundingClientRect();
+        const x = e.clientX - r.left, y = e.clientY - r.top;
+        if (placingAnnotation) {
+          placingAnnotation = false;
+          $('add-annotation-mode').textContent = '+ Add text box';
+          canvas.style.cursor = 'crosshair';
+          const text = prompt('Enter annotation text:');
+          if (text && text.trim()) {
+            annotations.push({
+              id: `ann-${annSeq++}`,
+              text: text.trim(),
+              xFrac: clamp(x / Math.max(1, r.width), 0.02, 0.98),
+              yFrac: clamp(y / Math.max(1, r.height), 0.02, 0.98)
+            });
+            persistAnnotations();
+            renderAnnotationList();
+            draw();
+          }
+          return;
+        }
+        const annId = detectAnnotationHit(x, y);
+        if (annId) {
+          const box = annotationBoxes.find(b => b.id === annId);
+          draggingAnnotation = { id: annId, offsetX: x - (box.x + box.w / 2), offsetY: y - (box.y + box.h / 2) };
+          canvas.setPointerCapture(e.pointerId);
+          return;
+        }
+        const hit = detectLimitHit(x, y);
+        if (hit) {
+          pendingAxisEdit = { ...hit, clientX: e.clientX, clientY: e.clientY };
+          canvas.setPointerCapture(e.pointerId);
+          return;
+        }
+        const { L, R } = lastLayout.layout;
+        if (x < L || x > r.width - R) return;
+        drag = { mode: e.shiftKey ? 'pan' : 'zoom', startX: x, x, w: 0, startRange: [...(xRange || cachedXBounds)] };
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        if (canvas.hidden || !lastLayout) return;
+        const r = canvas.getBoundingClientRect();
+        const { L, R, pw } = lastLayout.layout;
+        if (draggingAnnotation) {
+          const ann = annotations.find(a => a.id === draggingAnnotation.id);
+          if (ann) {
+            const x = e.clientX - r.left - draggingAnnotation.offsetX;
+            const y = e.clientY - r.top - draggingAnnotation.offsetY;
+            ann.xFrac = clamp(x / Math.max(1, r.width), 0.02, 0.98);
+            ann.yFrac = clamp(y / Math.max(1, r.height), 0.02, 0.98);
+            draw();
+          }
+          return;
+        }
+        if (drag) {
+          const now = e.clientX - r.left;
+          if (drag.mode === 'pan') {
+            const dx = (now - drag.startX) / pw;
+            const span = drag.startRange[1] - drag.startRange[0];
+            xRange = [drag.startRange[0] - dx * span, drag.startRange[1] - dx * span];
+            draw(); return;
+          }
+          drag.x = Math.min(drag.startX, now);
+          drag.w = Math.abs(now - drag.startX);
+          draw(); return;
+        }
+        const x = e.clientX - r.left, y = e.clientY - r.top;
+        canvas.style.cursor = placingAnnotation ? 'cell' : (detectAnnotationHit(x, y) ? 'move' : (detectLimitHit(x, y) ? 'ns-resize' : (e.shiftKey ? 'grab' : 'crosshair')));
+        if (x < L || x > r.width - R) {
+          tip.style.display = 'none';
+          if (hoverIndex !== -1) { hoverIndex = -1; draw(); }
+          return;
+        }
+        const xr = xRange || cachedXBounds;
+        const best = findNearestIndex(xr[0] + ((x - L) / pw) * (xr[1] - xr[0]));
+        if (best < 0) { tip.style.display = 'none'; return; }
+        if (best !== hoverIndex) { hoverIndex = best; draw(); }
+        const lines = [{ text: `${seconds.checked ? 'Time (s)' : headers[Number(xsel.value)]}: ${nice(cachedX[best])}` }];
+        selected().forEach(c => {
+          const ax = getAxis(getSignalAxisId(headers[c]));
+          lines.push({ text: `${getSignalLabel(headers[c])} [${ax.label}]: ${nice(columns[c][best])}`, color: getTraceColor(headers[c]) });
+        });
+        tip.innerHTML = lines.map(item => `<div style="${item.color ? 'color:' + item.color : ''}">${escapeHtml(item.text)}</div>`).join('');
+        tip.style.display = 'block';
+        tip.style.left = Math.min(r.width - 240, x + 14) + 'px';
+        tip.style.top = Math.max(4, Math.min(r.height - 100, y - 30)) + 'px';
+      });
+
+      canvas.addEventListener('pointerleave', () => {
+        if (!drag) { tip.style.display = 'none'; if (hoverIndex !== -1) { hoverIndex = -1; draw(); } }
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        if (draggingAnnotation) {
+          draggingAnnotation = null;
+          persistAnnotations();
+          draw();
+          return;
+        }
+        if (pendingAxisEdit) {
+          const edit = pendingAxisEdit; pendingAxisEdit = null;
+          openLimitPopover(edit.axisId, edit.edge, edit.clientX, edit.clientY);
+          return;
+        }
+        if (!drag || !lastLayout) return;
+        const { L, pw } = lastLayout.layout;
+        if (drag.mode === 'zoom' && drag.w > 8) {
+          const old = drag.startRange;
+          const a = Math.max(0, Math.min(1, (drag.x - L) / pw));
+          const b = Math.max(0, Math.min(1, (drag.x + drag.w - L) / pw));
+          if (b - a > 0.005) xRange = [old[0] + a * (old[1] - old[0]), old[0] + b * (old[1] - old[0])];
+        }
+        drag = null; draw();
+      });
+
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        if (canvas.hidden || !lastLayout) return;
+        const r = canvas.getBoundingClientRect();
+        const { L, pw } = lastLayout.layout;
+        const mx = Math.max(0, Math.min(1, (e.clientX - r.left - L) / pw));
+        const old = xRange || cachedXBounds;
+        const minSpan = Math.max(1e-12, cachedXBounds[1] - cachedXBounds[0]) * MIN_SPAN_RATIO;
+        const span = Math.max(minSpan, (old[1] - old[0]) * (e.deltaY > 0 ? 1.15 : 0.87));
+        const anchor = old[0] + mx * (old[1] - old[0]);
+        xRange = [anchor - mx * span, anchor + (1 - mx) * span];
+        draw();
+      }, { passive: false });
+
+      $('limit-apply').addEventListener('click', () => {
+        if (!activeLimitEdit) return;
+        const ax = getAxis(activeLimitEdit.axisId);
+        const edge = activeLimitEdit.edge;
+        const otherEdge = edge === 'min' ? 'max' : 'min';
+        const raw = limitInput.value.trim();
+        let nextVal = null;
+        if (raw !== '') {
+          nextVal = Number(raw);
+          if (!Number.isFinite(nextVal)) {
+            $('status').textContent = `Invalid ${ax.label} ${edge}: enter a finite number or leave blank for Auto.`;
+            limitInput.focus();
+            limitInput.select();
+            return;
+          }
+          const otherVal = Number.isFinite(ax[otherEdge])
+            ? ax[otherEdge]
+            : activeLimitEdit.current[otherEdge === 'min' ? 0 : 1];
+          const nextMin = edge === 'min' ? nextVal : otherVal;
+          const nextMax = edge === 'max' ? nextVal : otherVal;
+          if (nextMin >= nextMax) {
+            $('status').textContent = `Invalid ${ax.label} limits: minimum (${nice(nextMin)}) must be less than maximum (${nice(nextMax)}).`;
+            limitInput.focus();
+            limitInput.select();
+            return;
+          }
+        }
+        ax[edge] = nextVal;
+        persistAxes();
+        closeLimitPopover();
+        draw();
+      });
+      $('limit-auto').addEventListener('click', () => {
+        if (!activeLimitEdit) return;
+        getAxis(activeLimitEdit.axisId)[activeLimitEdit.edge] = null;
+        persistAxes(); closeLimitPopover(); draw();
+      });
+      $('limit-cancel').addEventListener('click', closeLimitPopover);
+      limitInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') $('limit-apply').click();
+        if (e.key === 'Escape') closeLimitPopover();
+      });
+
+      drop.addEventListener('click', e => { if (e.target !== fileInput) fileInput.click(); });
+      fileInput.addEventListener('change', () => loadFile(fileInput.files[0]));
+      for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); });
+      for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); });
+      drop.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+      document.addEventListener('dragover', e => e.preventDefault());
+      document.addEventListener('drop', e => { if (!drop.contains(e.target)) e.preventDefault(); });
+
+      function setVisiblePickerChecked(mode) {
+        const rows = [...$('picker-tbody').querySelectorAll('tr')];
+        rows.forEach(tr => {
+          const cb = tr.querySelector('td:first-child input[type="checkbox"]');
+          const rawName = tr.children[1]?.textContent;
+          const idx = headers.indexOf(rawName);
+          const sideCb = idx >= 0 ? ys.querySelector(`.signal-name input[value="${idx}"]`) : null;
+          const next = mode === 'all' ? true : (mode === 'none' ? false : !cb.checked);
+          cb.checked = next;
+          if (sideCb) sideCb.checked = next;
+        });
+        hoverIndex = -1;
+        draw();
+        renderPickerTable();
+      }
+      $('all').addEventListener('click', () => setVisiblePickerChecked('all'));
+      $('invert-visible').addEventListener('click', () => setVisiblePickerChecked('invert'));
+      $('clear-visible').addEventListener('click', () => setVisiblePickerChecked('none'));
+      $('none').addEventListener('click', () => { ys.querySelectorAll('.signal-name input').forEach(c => { c.checked = false; }); hoverIndex = -1; draw(); renderPickerTable(); });
+
+      $('open-picker').addEventListener('click', () => {
+        activeGroupPrefix = '';
+        buildGroupPills();
+        renderPickerTable();
+        $('signal-picker').classList.add('open');
+        signalFilter.focus();
+      });
+      $('close-picker').addEventListener('click', () => $('signal-picker').classList.remove('open'));
+      $('signal-picker').addEventListener('click', e => {
+        if (e.target === $('signal-picker')) $('signal-picker').classList.remove('open');
+      });
+      $('filter-selected-only').addEventListener('change', renderPickerTable);
+      $('filter-renamed-only').addEventListener('change', renderPickerTable);
+      $('reset-aliases').addEventListener('click', () => {
+        signalAliases = {};
+        persistAliases();
+        renderPickerTable();
+        draw();
+      });
+      $('reset').addEventListener('click', () => { xRange = null; draw(); });
+      $('auto-y').addEventListener('click', () => { axes.forEach(a => { a.min = null; a.max = null; }); persistAxes(); draw(); });
+      $('png').addEventListener('click', exportCompositePng);
+
+      axisMenu.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-axis-id]');
+        if (!btn) return;
+        signalAxis[axisMenu.dataset.signal] = btn.dataset.axisId;
+        axisMenu.style.display = 'none';
+        refreshAxisSelects(); draw();
+      });
+
+      document.addEventListener('pointerdown', e => {
+        if (!e.target.closest('#axis-menu')) axisMenu.style.display = 'none';
+        if (!e.target.closest('#limit-popover') && e.target !== canvas) closeLimitPopover();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { axisMenu.style.display = 'none'; closeLimitPopover(); $('signal-picker').classList.remove('open'); }
+      });
+
+      $('legend-position').addEventListener('change', () => { setLegendPosition($('legend-position').value); draw(); });
+      try { setLegendPosition(localStorage.getItem(LEGEND_POS_KEY) || 'bottom', false); } catch { setLegendPosition('bottom', false); }
+
+      $('save-preset').addEventListener('click', () => {
+        if (!headers.length) return;
+        const name = $('preset-name').value.trim();
+        if (!name) { $('status').textContent = 'Enter a name for this preset first.'; return; }
+        const presets = readPresets();
+        const sel = selected();
+        presets[name] = {
+          x: headers[Number(xsel.value)],
+          seconds: seconds.checked,
+          axes: cloneAxes(axes),
+          signalAxis: Object.fromEntries(sel.map(i => [headers[i], getSignalAxisId(headers[i])])),
+          colors: Object.fromEntries(sel.map(i => [headers[i], getTraceColor(headers[i])])),
+          aliases: Object.fromEntries(sel.filter(i => (signalAliases[headers[i]] || '').trim()).map(i => [headers[i], signalAliases[headers[i]].trim()])),
+          legendPosition: $('legend-position').value,
+          axisLabelStyle: { ...axisLabelStyle },
+          customTitle,
+          annotations: annotations.map(a => ({ ...a }))
+        };
+        localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+        refreshPresets(); $('preset-list').value = name;
+        $('status').textContent = `Saved preset “${name}”.`;
+      });
+
+      $('load-preset').addEventListener('click', () => {
+        const p = readPresets()[$('preset-list').value];
+        if (!headers.length) { $('status').textContent = 'Load a CSV file before applying a preset.'; return; }
+        applyPreset(p);
+      });
+
+      $('delete-preset').addEventListener('click', () => {
+        const name = $('preset-list').value;
+        if (!name) return;
+        const presets = readPresets(); delete presets[name];
+        localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+        refreshPresets();
+      });
+
+      $('export-presets').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(readPresets(), null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'csv-plotter-presets.json'; a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      $('import-presets').addEventListener('click', () => $('import-presets-file').click());
+      $('import-presets-file').addEventListener('change', e => {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const incoming = JSON.parse(String(reader.result));
+            localStorage.setItem(PRESET_KEY, JSON.stringify({ ...readPresets(), ...incoming }));
+            refreshPresets();
+          } catch (err) { $('status').textContent = 'Could not import presets: ' + err.message; }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      $('axis-font').addEventListener('change', () => {
+        axisLabelStyle.font = $('axis-font').value;
+        persistAxisStyle(); draw();
+      });
+      $('axis-weight').addEventListener('change', () => {
+        axisLabelStyle.weight = $('axis-weight').value;
+        persistAxisStyle(); draw();
+      });
+      $('axis-size').addEventListener('change', () => {
+        axisLabelStyle.size = clamp(Number($('axis-size').value), 9, 24);
+        $('axis-size').value = String(axisLabelStyle.size);
+        persistAxisStyle(); draw();
+      });
+
+      $('custom-title').value = customTitle;
+      syncChartTitle();
+      $('custom-title').addEventListener('input', () => {
+        customTitle = $('custom-title').value;
+        try { localStorage.setItem(TITLE_KEY, customTitle); } catch {}
+        syncChartTitle();
+      });
+
+      $('add-annotation-mode').addEventListener('click', () => {
+        placingAnnotation = !placingAnnotation;
+        $('add-annotation-mode').textContent = placingAnnotation ? 'Click plot to place…' : '+ Add text box';
+        canvas.style.cursor = placingAnnotation ? 'cell' : 'crosshair';
+      });
+
+      $('clear-annotations').addEventListener('click', () => {
+        annotations = [];
+        persistAnnotations();
+        renderAnnotationList();
+        draw();
+      });
+
+      syncAxisStyleControls();
+      renderAnnotationList();
+      renderAxisManager();
+      refreshPresets();
+    })();
+  </script>
+</body>
+</html>
