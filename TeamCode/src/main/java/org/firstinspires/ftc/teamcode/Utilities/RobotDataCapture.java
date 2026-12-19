@@ -10,6 +10,7 @@ import java.io.IOException;
 /** Owns the start, stop, retry, and save lifecycle for one robot data capture. */
 public final class RobotDataCapture {
     private static final String FILE_NAME = "shot-snapshot";
+    private static final long POST_SHOT_CAPTURE_NANOS = 1_500_000_000L;
 
     private final ThunderBot2026 robot;
     private final Telemetry telemetry;
@@ -17,6 +18,7 @@ public final class RobotDataCapture {
     private boolean active;
     private boolean savePending;
     private boolean armed = true;
+    private long shotFinishedAtNanos;
 
     public RobotDataCapture(ThunderBot2026 robot, Telemetry telemetry) {
         this.robot = robot;
@@ -37,7 +39,12 @@ public final class RobotDataCapture {
             }
         }
 
-        if (shotFinished && (active || savePending)) {
+        if (shotFinished && active && shotFinishedAtNanos == 0) {
+            shotFinishedAtNanos = System.nanoTime();
+        }
+
+        if (active && shotFinishedAtNanos != 0
+                && System.nanoTime() - shotFinishedAtNanos >= POST_SHOT_CAPTURE_NANOS) {
             finish("Log save failed");
         }
     }
@@ -72,6 +79,7 @@ public final class RobotDataCapture {
             try {
                 robot.stopDataCapture();
                 active = false;
+                shotFinishedAtNanos = 0;
                 savePending = true;
             } catch (RuntimeException failure) {
                 report(failureMessage, failure);
