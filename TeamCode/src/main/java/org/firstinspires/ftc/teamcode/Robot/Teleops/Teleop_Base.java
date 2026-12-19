@@ -67,6 +67,7 @@ public abstract class Teleop_Base extends OpMode
     {
         robot.runtime.reset();
         robot.setColor(getAlliance());
+        robot.loopTimer.reset();
         loopTimer.reset();
     }
 

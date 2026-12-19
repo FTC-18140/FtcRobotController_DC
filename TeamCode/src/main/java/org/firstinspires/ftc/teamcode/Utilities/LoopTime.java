@@ -7,8 +7,9 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 public class LoopTime
 {
     ElapsedTime loopTimer = new ElapsedTime(ElapsedTime.MILLIS_IN_NANO);
-    MovingAverageFilter loopTimeFilter = new MovingAverageFilter(25);
+    MovingAverageFilter loopTimeFilter = new MovingAverageFilter(10);
     public static double LOOP_TIME = 0.04;
+    public double lastRawSeconds;
 
     public void init()
     {
@@ -17,8 +18,16 @@ public class LoopTime
 
     public void update()
     {
-        LOOP_TIME = loopTimeFilter.addValue(loopTimer.seconds());
+        lastRawSeconds = loopTimer.seconds();
+        LOOP_TIME = loopTimeFilter.addValue(lastRawSeconds);
         loopTimer.reset();
     }
 
+    public void reset()
+    {
+        loopTimer.reset();
+        loopTimeFilter.reset();
+        LOOP_TIME = 0.04;
+        lastRawSeconds = 0.0;
+    }
 }
