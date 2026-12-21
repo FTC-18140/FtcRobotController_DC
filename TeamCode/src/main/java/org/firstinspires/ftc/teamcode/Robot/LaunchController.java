@@ -2,8 +2,6 @@ package org.firstinspires.ftc.teamcode.Robot;
 
 import static org.firstinspires.ftc.teamcode.TelemetryConfig.DEBUG_TURRET;
 
-import com.acmerobotics.roadrunner.Pose2d;
-import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -31,7 +29,7 @@ public class LaunchController implements BufferedDataLoggable
         flywheelController.logData(logger);
     }
 
-    public void init(HardwareMap hwMap, Telemetry telem, Pose2d pose)
+    public void init(HardwareMap hwMap, Telemetry telem, RobotPose pose)
     {
         telemetry = telem;
 
@@ -45,7 +43,7 @@ public class LaunchController implements BufferedDataLoggable
 
     public void setTurretStart(double angle){}
 
-    public void update(Pose2d currentPose, PoseVelocity2d currentVelocity)
+    public void update(RobotPose currentPose, RobotVelocity currentVelocity)
     {
         turretController.update(currentPose, currentVelocity);
         AimSolution solution = turretController.getSolution();

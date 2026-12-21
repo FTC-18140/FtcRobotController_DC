@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.Robot;
 
-import com.acmerobotics.roadrunner.Pose2d;
-import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -23,7 +21,7 @@ public class TurretController implements BufferedDataLoggable
 
     private AimingMode aimingMode = AimingMode.AUTO;
 
-    public void init(HardwareMap hwMap, Telemetry telem, Pose2d pose)
+    public void init(HardwareMap hwMap, Telemetry telem, RobotPose pose)
     {
         solver = new TurretAimSolver();
         solver.init(hwMap, telem, pose );
@@ -60,7 +58,7 @@ public class TurretController implements BufferedDataLoggable
         logger.set(desiredAngularVelocityLog, solution.velocity);
     }
 
-    public void update(Pose2d pose, PoseVelocity2d vel)
+    public void update(RobotPose pose, RobotVelocity vel)
     {
         switch( aimingMode)
         {

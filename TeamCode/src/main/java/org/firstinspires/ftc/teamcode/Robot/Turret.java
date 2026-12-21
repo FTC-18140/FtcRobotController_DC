@@ -4,9 +4,6 @@ import static org.firstinspires.ftc.teamcode.TelemetryConfig.DEBUG_TURRET;
 import static org.firstinspires.ftc.teamcode.TelemetryConfig.SHOW_DEBUG_ALL;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.acmerobotics.roadrunner.Pose2d;
-import com.acmerobotics.roadrunner.PoseVelocity2d;
-import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -107,7 +104,7 @@ public class Turret
         }
     }
 
-    public void update(Pose2d robotPose, PoseVelocity2d robotVel, Vector2d targetPos, boolean launching)
+    public void update(RobotPose robotPose, RobotVelocity robotVel, Vector2 targetPos, boolean launching)
     {
         updateCurrentPosition();
         isHomed = (turretSwitch != null && turretSwitch.isPressed());
@@ -146,14 +143,14 @@ public class Turret
         return finalAngle;
     }
 
-    private double calculateTotalFeedforward(Pose2d pose, PoseVelocity2d vel, Vector2d target, double pidPower, boolean launching)
+    private double calculateTotalFeedforward(RobotPose pose, RobotVelocity vel, Vector2 target, double pidPower, boolean launching)
     {
         double targetShift = targetAngle - lastTargetAngle;
         double errorAbs = Math.abs(targetAngle - currentPosition);
         double mediumErrorScalar = (errorAbs * errorAbs) / (TURRET_ANGLE_SOFT_TOLERANCE * TURRET_ANGLE_SOFT_TOLERANCE);
 
         double ffStatic = F_STATIC * Math.signum(pidPower);
-        double ffRobotRot = vel.angVel * KV_ROT_O;
+        double ffRobotRot = vel.angular * KV_ROT_O;
         double ffTrans = calculateTranslationalFF(pose, vel, target);
 
         double ffAccel = (0.025 < targetShift ? Math.min(F_ACCEL / targetShift, F_ACCEL_MAX) : 0);
@@ -203,14 +200,14 @@ public class Turret
         }
     }
 
-    private double calculateTranslationalFF(Pose2d robotPose, PoseVelocity2d robotVel, Vector2d targetPos)
+    private double calculateTranslationalFF(RobotPose robotPose, RobotVelocity robotVel, Vector2 targetPos)
     {
-        double dx = targetPos.x - robotPose.position.x;
-        double dy = targetPos.y - robotPose.position.y;
+        double dx = targetPos.x - robotPose.x;
+        double dy = targetPos.y - robotPose.y;
         double rSquared = dx * dx + dy * dy;
         if (rSquared < 1e-6) {return 0.0;}
-        double vxWorld = robotVel.linearVel.x * Math.cos(-robotPose.heading.toDouble()) - robotVel.linearVel.y * Math.sin(-robotPose.heading.toDouble());
-        double vyWorld = robotVel.linearVel.x * Math.sin(-robotPose.heading.toDouble()) + robotVel.linearVel.y * Math.cos(-robotPose.heading.toDouble());
+        double vxWorld = robotVel.vx * Math.cos(-robotPose.heading) - robotVel.vy * Math.sin(-robotPose.heading);
+        double vyWorld = robotVel.vx * Math.sin(-robotPose.heading) + robotVel.vy * Math.cos(-robotPose.heading);
         return ((dx * vyWorld - dy * vxWorld) / rSquared) * KV_TRANS;
     }
 

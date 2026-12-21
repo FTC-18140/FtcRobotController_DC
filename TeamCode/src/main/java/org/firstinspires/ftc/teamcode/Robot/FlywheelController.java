@@ -5,8 +5,6 @@ import static org.firstinspires.ftc.teamcode.TelemetryConfig.DEBUG_FLYWHEEL;
 import android.health.connect.datatypes.PowerRecord;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.acmerobotics.roadrunner.PoseVelocity2d;
-import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -23,7 +21,7 @@ public class FlywheelController implements BufferedDataLoggable
 
     private double last_distance = 0;
     double angleToGoal = 0.0;
-    PoseVelocity2d odoVelocity = null;
+    RobotVelocity odoVelocity = null;
     public static double INERTIA_FACTOR = 0.009;
     public static double RPM_TOLERANCE = 40;
     public static double STATIC_RPM = 1500;
@@ -140,12 +138,12 @@ public class FlywheelController implements BufferedDataLoggable
         upperWheel.logData(logger);
     }
 
-    void update(PoseVelocity2d currentOdoVelocity, double distance)
+    void update(RobotVelocity currentOdoVelocity, double distance)
     {
         update(currentOdoVelocity, 0.0, 13.0, distance);
     }
 
-    public void update(PoseVelocity2d currentOdoVelocity, double fieldAngleToGoal, double batteryVoltage, double distance)
+    public void update(RobotVelocity currentOdoVelocity, double fieldAngleToGoal, double batteryVoltage, double distance)
     {
         double voltageFactor = NOMINAL_VOLTAGE / batteryVoltage;
 
@@ -321,7 +319,8 @@ public class FlywheelController implements BufferedDataLoggable
 
 //        telemetry.addData("Denominator: ", denominator);
         double ballVelocity = Math.sqrt(numerator / denominator);
-        return ballVelocity - (INERTIA_FACTOR * odoVelocity.linearVel.dot(new Vector2d(Math.sin(angleToGoal), Math.cos(angleToGoal))));
+        return ballVelocity - INERTIA_FACTOR * (odoVelocity.vx * Math.sin(angleToGoal)
+                + odoVelocity.vy * Math.cos(angleToGoal));
     }
 
 //    void setTargetRpmFromVelocity(double velocity)
