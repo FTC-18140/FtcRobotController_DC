@@ -16,6 +16,9 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.Range;
 
+import com.bylazar.telemetry.JoinedTelemetry;
+
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Robot.ThunderBot2026;
 import org.firstinspires.ftc.teamcode.Utilities.TBDGamepad;
 
@@ -40,7 +43,12 @@ public class Teleop_Debug extends OpMode
     @Override
     public void init()
     {
-        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        Telemetry driverStationAndPanels = new JoinedTelemetry(telemetry);
+        telemetry = new MultipleTelemetry(
+                driverStationAndPanels,
+                FtcDashboard.getInstance().getTelemetry()
+        );
+//        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         Pose2d pose = new Pose2d(0, 0, 0);
         robot.init(hardwareMap, telemetry, pose);

@@ -38,4 +38,5 @@ dependencies {
     implementation "com.acmerobotics.roadrunner:actions:1.0.1"
     implementation "com.acmerobotics.dashboard:dashboard:0.5.1"
     implementation 'org.ejml:ejml-simple:0.44.0'
+    implementation "com.bylazar:fullpanels:1.0.20"
 }
