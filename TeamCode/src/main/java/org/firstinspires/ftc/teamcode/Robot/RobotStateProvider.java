@@ -4,4 +4,5 @@ package org.firstinspires.ftc.teamcode.Robot;
 public interface RobotStateProvider {
     RobotState update();
     RobotState getState();
+    void setPose(RobotPose pose);
 }

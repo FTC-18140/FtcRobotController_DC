@@ -531,7 +531,9 @@ public class ThunderBot2026
     public void resetHeadingAndPosition()
     {
 
-        drive.localizer.setPose((ThunderBot2026.Alliance_Color.RED == color) ? TELEOP_CORNER_RED : TELEOP_CORNER_BLUE);
+        Pose2d resetPose = (ThunderBot2026.Alliance_Color.RED == color) ? TELEOP_CORNER_RED : TELEOP_CORNER_BLUE;
+        robotStateProvider.setPose(new RobotPose(resetPose.position.x, resetPose.position.y,
+                resetPose.heading.toDouble()));
     }
 
     public boolean resetTurret()
