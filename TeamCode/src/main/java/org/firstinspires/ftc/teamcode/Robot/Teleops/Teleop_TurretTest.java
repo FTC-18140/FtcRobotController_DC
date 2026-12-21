@@ -4,12 +4,15 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.acmerobotics.roadrunner.Pose2d;
-import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.Robot.Drives.MecanumDrive;
 import org.firstinspires.ftc.teamcode.Robot.TurretController;
+import org.firstinspires.ftc.teamcode.Robot.RobotState;
+import org.firstinspires.ftc.teamcode.Robot.RobotStateProvider;
+import org.firstinspires.ftc.teamcode.Robot.RoadRunnerStateProvider;
+import org.firstinspires.ftc.teamcode.Robot.RobotPose;
 import org.firstinspires.ftc.teamcode.Utilities.LoopTime;
 import org.firstinspires.ftc.teamcode.Utilities.TBDGamepad;
 
@@ -19,6 +22,7 @@ public class Teleop_TurretTest extends OpMode {
     public static double STEP_CHANGE = 20;
 //    Aimer turret = new Aimer();
     public MecanumDrive drive = null;
+    private RobotStateProvider robotStateProvider;
     public LoopTime loopTime = new LoopTime();
 
     TurretController turretController = new TurretController();
@@ -33,11 +37,12 @@ public class Teleop_TurretTest extends OpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         Pose2d pose = new Pose2d(0, 0, 0);
 
-        turretController.init(hardwareMap, telemetry, pose);
+        turretController.init(hardwareMap, telemetry, new RobotPose(0, 0, 0));
         gp2 = new TBDGamepad(gamepad2);
         gp2.init(telemetry);
 
         drive = new MecanumDrive(hardwareMap, pose);
+        robotStateProvider = new RoadRunnerStateProvider(drive);
         loopTime.init();
     }
 
@@ -48,7 +53,7 @@ public class Teleop_TurretTest extends OpMode {
         loopTime.update();
 
         /////////
-        PoseVelocity2d robotPoseVel = drive.updatePoseEstimate();
+        RobotState robotState = robotStateProvider.update();
         /////////
 
         if (gp2.getButtonPressed(TBDGamepad.Button.RIGHT_STICK_BUTTON))
@@ -82,7 +87,7 @@ public class Teleop_TurretTest extends OpMode {
         }
         /////////
         telemetry.addData("Loop Time", LoopTime.LOOP_TIME);
-        turretController.update(drive.localizer.getPose(), robotPoseVel);
+        turretController.update(robotState.pose, robotState.velocity);
         /////////
 
         telemetry.update();

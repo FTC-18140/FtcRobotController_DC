@@ -3,10 +3,6 @@ package org.firstinspires.ftc.teamcode.Robot;
 import static org.firstinspires.ftc.teamcode.TelemetryConfig.DEBUG_TURRET;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.acmerobotics.roadrunner.Pose2d;
-import com.acmerobotics.roadrunner.PoseVelocity2d;
-import com.acmerobotics.roadrunner.Rotation2d;
-import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -19,17 +15,17 @@ public class TurretAimSolver implements BufferedDataLoggable
 {
     Telemetry telemetry = null;
 
-    private Vector2d targetPos = null;
-    private static final Vector2d targetPosBlue = new Vector2d(67.0, 67.0);
-    private static final Vector2d targetPosRed = new Vector2d(67.0, -67.0);
-    private Pose2d lastOdoPose = null; // Used to calculate delta
-    private Pose2d currentOdoPose = null;
-    private PoseVelocity2d currentOdoVelocity = null;
+    private Vector2 targetPos = null;
+    private static final Vector2 targetPosBlue = new Vector2(67.0, 67.0);
+    private static final Vector2 targetPosRed = new Vector2(67.0, -67.0);
+    private RobotPose lastOdoPose = null; // Used to calculate delta
+    private RobotPose currentOdoPose = null;
+    private RobotVelocity currentOdoVelocity = new RobotVelocity(0, 0, 0);
     public static double TURRET_OFFSET_X = -0.94488;
     public static double TURRET_OFFSET_Y = -3.04528;
     private double currentTurretAngle = 0.0;
     private AimSolution solution = null;
-    private Vector2d trueTargetVector = null;
+    private Vector2 trueTargetVector = null;
     private double distance = 0.0;
     public static double LOOKAHEAD = 0.15;
     private BufferedDataLogger.Field robotXLog;
@@ -45,7 +41,7 @@ public class TurretAimSolver implements BufferedDataLoggable
     private BufferedDataLogger.Field lookaheadLog;
 
 
-    public void init(HardwareMap hwMap, Telemetry telem, Pose2d startPose)
+    public void init(HardwareMap hwMap, Telemetry telem, RobotPose startPose)
     {
         telemetry = telem;
 
@@ -74,12 +70,12 @@ public class TurretAimSolver implements BufferedDataLoggable
     @Override
     public void logData(BufferedDataLogger logger)
     {
-        logger.set(robotXLog, currentOdoPose.position.x);
-        logger.set(robotYLog, currentOdoPose.position.y);
-        logger.set(robotHeadingLog, currentOdoPose.heading.toDouble());
-        logger.set(robotVxLog, currentOdoVelocity.linearVel.x);
-        logger.set(robotVyLog, currentOdoVelocity.linearVel.y);
-        logger.set(robotOmegaLog, currentOdoVelocity.angVel);
+        logger.set(robotXLog, currentOdoPose.x);
+        logger.set(robotYLog, currentOdoPose.y);
+        logger.set(robotHeadingLog, currentOdoPose.heading);
+        logger.set(robotVxLog, currentOdoVelocity.vx);
+        logger.set(robotVyLog, currentOdoVelocity.vy);
+        logger.set(robotOmegaLog, currentOdoVelocity.angular);
         logger.set(targetVectorXLog, trueTargetVector == null ? Double.NaN : trueTargetVector.x);
         logger.set(targetVectorYLog, trueTargetVector == null ? Double.NaN : trueTargetVector.y);
         logger.set(distanceLog, distance);
@@ -99,7 +95,7 @@ public class TurretAimSolver implements BufferedDataLoggable
         }
     }
 
-    public void update(Pose2d currentOdoPose, PoseVelocity2d currentOdoVelocity, double currentTurretAngle)
+    public void update(RobotPose currentOdoPose, RobotVelocity currentOdoVelocity, double currentTurretAngle)
     {
         this.currentOdoPose = currentOdoPose;
         this.currentTurretAngle = currentTurretAngle;
@@ -116,7 +112,7 @@ public class TurretAimSolver implements BufferedDataLoggable
 
         double currentDesiredAngle = getAutoAimAngle();  // what do I need to aim at now ?
 
-        Pose2d futurePose = getFuturePosition(LOOKAHEAD); // where will I be located in the future ?
+        RobotPose futurePose = getFuturePosition(LOOKAHEAD); // where will I be located in the future ?
         double futureDesiredAngle = getAutoAimAngle(futurePose); // what will I need to aim at from this future position ?
         double desiredAngularVelocity = (futureDesiredAngle - currentDesiredAngle ) / LOOKAHEAD; // how much is my desired aim drifting over time ?
         solution = new AimSolution( currentDesiredAngle, desiredAngularVelocity, distance);
@@ -137,7 +133,7 @@ public class TurretAimSolver implements BufferedDataLoggable
         return getAutoAimAngle(currentOdoPose);
     }
 
-    private double getAutoAimAngle( Pose2d thePose )
+    private double getAutoAimAngle( RobotPose thePose )
     {
         double targetTurretAngle;
 
@@ -146,7 +142,7 @@ public class TurretAimSolver implements BufferedDataLoggable
         if (targetPos != null)
         {
             // Vector from Turret offset pos to Goal
-            trueTargetVector = targetPos.minus(thePose.position.plus(getTurretOffsetPosInRobotSpace()));
+            trueTargetVector = targetPos.minus(new Vector2(thePose.x, thePose.y).plus(getTurretOffsetPosInRobotSpace()));
             distance = trueTargetVector.norm();
 
 
@@ -157,7 +153,7 @@ public class TurretAimSolver implements BufferedDataLoggable
             // We turn the raw angle into a Rotation2d and subtract our robot heading.
             // This yields the shortest relative distance from robot-front to goal,
             // automatically handling the jump across the +/- 180 degree line.
-            double relativeAngleRad = Rotation2d.exp(fieldAngleToGoal).minus(thePose.heading);
+            double relativeAngleRad = Math.atan2(Math.sin(fieldAngleToGoal - thePose.heading), Math.cos(fieldAngleToGoal - thePose.heading));
 
             // Convert result to Degrees for the Turret Subsystem. Negative because turret rotation is reversed.
             targetTurretAngle = -Math.toDegrees(relativeAngleRad);
@@ -184,7 +180,7 @@ public class TurretAimSolver implements BufferedDataLoggable
         return targetTurretAngle;
     }
 
-    private Pose2d getFuturePosition( double lookahead ) {
+    private RobotPose getFuturePosition( double lookahead ) {
         // 1. Define lookahead time (seconds)
         double dt = lookahead;
 //        .LOOP_TIME; // Adjust this based on how far ahead you want to predict
@@ -192,19 +188,19 @@ public class TurretAimSolver implements BufferedDataLoggable
         // 2. Predict future position
         // Linear: pos + (velocity * dt)
         // Heading: heading + (angVel * dt)
-        Vector2d futurePos = currentOdoPose.position.plus(currentOdoVelocity.linearVel.times(dt));
-        Rotation2d futureHeading = currentOdoPose.heading.plus(currentOdoVelocity.angVel * dt);
+        Vector2 futurePos = new Vector2(currentOdoPose.x, currentOdoPose.y).plus(new Vector2(currentOdoVelocity.vx, currentOdoVelocity.vy).times(dt));
+        double futureHeading = currentOdoPose.heading + currentOdoVelocity.angular * dt;
 
-        return new Pose2d(futurePos, futureHeading);
+        return new RobotPose(futurePos.x, futurePos.y, futureHeading);
     }
 
     // Then, update your logic that calls this (likely in your update loop)
 
 
-    private Vector2d getTurretOffsetPosInRobotSpace()
+    private Vector2 getTurretOffsetPosInRobotSpace()
     {
-        double robotHeading = currentOdoPose.heading.toDouble();
-        return new Vector2d(
+        double robotHeading = currentOdoPose.heading;
+        return new Vector2(
                 TURRET_OFFSET_Y * Math.sin(-robotHeading) + (TURRET_OFFSET_X) * Math.cos(-robotHeading),
                 TURRET_OFFSET_Y * Math.cos(-robotHeading) - (TURRET_OFFSET_X) * Math.sin(-robotHeading)
         );
@@ -218,7 +214,7 @@ public class TurretAimSolver implements BufferedDataLoggable
             double cos = Math.cos(rads);
             double sin = Math.sin(rads);
 
-            targetPos = new Vector2d(
+            targetPos = new Vector2(
                     targetPos.x * cos - targetPos.y * sin,
                     targetPos.x * sin + targetPos.y * cos
             );

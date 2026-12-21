@@ -9,8 +9,6 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.PoseVelocity2d;
-import com.acmerobotics.roadrunner.Rotation2d;
-import com.acmerobotics.roadrunner.Vector2d;
 import com.acmerobotics.roadrunner.Action;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
@@ -42,29 +40,29 @@ public class LauncherFacade
 
     private AimingMode aimingMode = AimingMode.MAIN;
 
-    private Pose2d fusedPose = new Pose2d(0.0, 0.0, 0.0); // This is the "Truth" we aim with
-    private Pose2d lastOdoPose = null; // Used to calculate delta
+    private RobotPose fusedPose = new RobotPose(0.0, 0.0, 0.0); // This is the "Truth" we aim with
+    private RobotPose lastOdoPose = null; // Used to calculate delta
     public static double TURRET_OFFSET_X = -0.94488;
     public static double TURRET_OFFSET_Y = -3.04528;
 
-    private Vector2d inertiaOffset = null;
-    Vector2d offsetTarget = new Vector2d(0, 0);
+    private Vector2 inertiaOffset = null;
+    Vector2 offsetTarget = new Vector2(0, 0);
     public static double INERTIA_FACTOR = 0.25;
     private double last_time_ms = 0;
-    private Vector2d trueTargetVector = fusedPose.position;
+    private Vector2 trueTargetVector = new Vector2(fusedPose.x, fusedPose.y);
 
     private double smoothedTurretAngle = 0.0;
     private boolean firstAimRun = true;
     public static double LPF_BETA = 1.0; // Higher value = more responsive
 
     // Target and alliance properties
-    private Vector2d targetPos = null;
-    private static final Vector2d targetPosBlue = new Vector2d(67.0, 67.0);
-    private static final Vector2d targetPosRed = new Vector2d(67.0, -67.0);
+    private Vector2 targetPos = null;
+    private static final Vector2 targetPosBlue = new Vector2(67.0, 67.0);
+    private static final Vector2 targetPosRed = new Vector2(67.0, -67.0);
     private ThunderBot2025.Alliance_Color allianceColor = ThunderBot2025.Alliance_Color.BLUE;
     public double fieldAngleToGoal = 0.0;
 
-    public void init(HardwareMap hwMap, Telemetry telem, Pose2d startPose)
+    public void init(HardwareMap hwMap, Telemetry telem, RobotPose startPose)
     {
         telemetry = telem;
         turret = new Turret();
@@ -78,6 +76,13 @@ public class LauncherFacade
 
         fusedPose = startPose;
         lastOdoPose = startPose;
+    }
+
+    /** Compatibility bridge for older robot code that still initializes with Road Runner poses. */
+    public void init(HardwareMap hwMap, Telemetry telem, Pose2d startPose)
+    {
+        init(hwMap, telem, new RobotPose(startPose.position.x, startPose.position.y,
+                startPose.heading.toDouble()));
     }
 
     public void setTurretStart(double angle)
@@ -95,12 +100,12 @@ public class LauncherFacade
      * Orchestrates the calculation of target angles and the commanding of subsystems (turret, flywheel).
      * This method ensures the turret is always aiming based on the current mode.
      *
-     * @param currentOdoPose     The raw pose from RoadRunner drive.getPoseEstimate()
-     * @param currentOdoVelocity The raw velocity from RoadRunner drive.getPoseVelocity()
+     * @param currentOdoPose     Current field pose in inches and radians
+     * @param currentOdoVelocity Current velocity in the provider's documented frame
      * @param voltage            Current battery voltage for motor compensation
      * @param launching          True if the indexer is actively launching, affects turret feedforward
      */
-    public void update(Pose2d currentOdoPose, PoseVelocity2d currentOdoVelocity, double voltage, boolean launching)
+    public void update(RobotPose currentOdoPose, RobotVelocity currentOdoVelocity, double voltage, boolean launching)
     {
         // Handle first loop where lastOdoPose is not yet initialized
         if (null == lastOdoPose)
@@ -117,7 +122,7 @@ public class LauncherFacade
         // Update fused pose and calculate inertia offset
         fusedPose = currentOdoPose;
         // The inertiaOffset and offsetTarget are used by getAutoAimAngle() and turret.update()
-        inertiaOffset = currentOdoVelocity.linearVel.times(INERTIA_FACTOR);
+        inertiaOffset = new Vector2(currentOdoVelocity.vx, currentOdoVelocity.vy).times(INERTIA_FACTOR);
         offsetTarget = targetPos.minus(inertiaOffset); // targetPos is set by setAlliance()
 
         // Calculate the instantaneous target angle for the turret
@@ -164,6 +169,14 @@ public class LauncherFacade
             telemetry.addData("update rate (seconds): ", update_rate_seconds);
             telemetry.addData("Launcher Aiming Mode", aimingMode.name()); // Useful for debugging mode changes
         }
+    }
+
+    /** Compatibility bridge for older robot code; internal logic uses library-independent state. */
+    public void update(Pose2d pose, PoseVelocity2d velocity, double voltage, boolean launching)
+    {
+        update(new RobotPose(pose.position.x, pose.position.y, pose.heading.toDouble()),
+                new RobotVelocity(velocity.linearVel.x, velocity.linearVel.y, velocity.angVel),
+                voltage, launching);
     }
 
     // --- Private helper method for auto-aiming logic ---
@@ -327,7 +340,7 @@ public class LauncherFacade
         if (aimingMode != AimingMode.MANUAL) {
             setAimingMode(AimingMode.MANUAL);
         }
-        double robotHeadingDouble = fusedPose.heading.toDouble();
+        double robotHeadingDouble = fusedPose.heading;
         double robotHeadingDegrees = Math.toDegrees(robotHeadingDouble);
         // The turret `applyHardwareConstraints` must be applied to the target *relative to the robot*.
         double targetAngleRobotRelative = turret.applyHardwareConstraints(robotHeadingDegrees - angle);
@@ -335,10 +348,10 @@ public class LauncherFacade
         turret.seekToAngle(targetAngleRobotRelative);
     }
 
-    private Vector2d getTurretOffsetPosInRobotSpace()
+    private Vector2 getTurretOffsetPosInRobotSpace()
     {
-        double robotHeading = fusedPose.heading.toDouble();
-        return new Vector2d(
+        double robotHeading = fusedPose.heading;
+        return new Vector2(
                 TURRET_OFFSET_Y * Math.sin(-robotHeading) + (TURRET_OFFSET_X) * Math.cos(-robotHeading),
                 TURRET_OFFSET_Y * Math.cos(-robotHeading) - (TURRET_OFFSET_X) * Math.sin(-robotHeading)
         );
@@ -363,7 +376,7 @@ public class LauncherFacade
         if (null != offsetTarget && targetPos != null)
         {
             // Vector from Turret offset pos to Goal
-            trueTargetVector = offsetTarget.minus(fusedPose.position.plus(getTurretOffsetPosInRobotSpace()));
+            trueTargetVector = offsetTarget.minus(new Vector2(fusedPose.x, fusedPose.y).plus(getTurretOffsetPosInRobotSpace()));
 
             // Calculate the absolute field-centric angle to the goal (Radians)
             fieldAngleToGoal = Math.atan2(trueTargetVector.y, trueTargetVector.x);
@@ -372,7 +385,7 @@ public class LauncherFacade
             // We turn the raw angle into a Rotation2d and subtract our robot heading.
             // This yields the shortest relative distance from robot-front to goal,
             // automatically handling the jump across the +/- 180 degree line.
-            double relativeAngleRad = Rotation2d.exp(fieldAngleToGoal).minus(fusedPose.heading);
+            double relativeAngleRad = Math.atan2(Math.sin(fieldAngleToGoal - fusedPose.heading), Math.cos(fieldAngleToGoal - fusedPose.heading));
 
             // Convert result to Degrees for the Turret Subsystem. Negative because turret rotation is reversed.
             targetTurretAngle = -Math.toDegrees(relativeAngleRad);

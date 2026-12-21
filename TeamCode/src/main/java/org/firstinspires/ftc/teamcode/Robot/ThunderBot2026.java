@@ -34,6 +34,7 @@ public class ThunderBot2026
     private BufferedDataLogger.Field loopTimeLog;
     public static final String STARTING_POSE_KEY = "ENDING_POSE_AUTO";
     public MecanumDrive drive = null;
+    private RobotStateProvider robotStateProvider = null;
     public Intake intake = null;
     public TransferFacade indexer = null;
 //    public LauncherFacade launcher = null;
@@ -130,6 +131,7 @@ public class ThunderBot2026
         }
 
         drive = new MecanumDrive(hwMap, pose);
+        robotStateProvider = new RoadRunnerStateProvider(drive);
 
         intake = new Intake();
         intake.init(hwMap, telemetry);
@@ -139,7 +141,7 @@ public class ThunderBot2026
         indexer.intakeStop();
 
         launcher = new LaunchController();
-        launcher.init(hwMap, telemetry, pose);
+        launcher.init(hwMap, telemetry, new RobotPose(pose.position.x, pose.position.y, pose.heading.toDouble()));
 
         led = new LED();
         led.init(hwMap, telemetry, Flywheel.RPM_LOWER_BOUND, Flywheel.RPM_UPPER_BOUND);
@@ -187,7 +189,7 @@ public class ThunderBot2026
         loopTimer.update();
 
         updateTimer.reset();
-        PoseVelocity2d robotPoseVel = drive.updatePoseEstimate();
+        RobotState robotState = robotStateProvider.update();
         double poseUpdateTime = updateTimer.seconds();
 
         if ( DEBUG_DRIVE)
@@ -196,7 +198,7 @@ public class ThunderBot2026
         }
 
         updateTimer.reset();
-        launcher.update(drive.localizer.getPose(), robotPoseVel );
+        launcher.update(robotState.pose, robotState.velocity);
         //, getBatteryVoltage(), indexer.getCurrentState() == TransferFacade.State.LAUNCHING);
         double launcherUpdateTime = updateTimer.seconds();
 
@@ -261,9 +263,10 @@ public class ThunderBot2026
         telemetry.addData("Battery Voltage", getBatteryVoltage());
         telemetry.addData("Total Motor Current Draw", getTotalMotorCurrentDraw());
 
-        telemetry.addData("position X: ", drive.localizer.getPose().position.x);
-        telemetry.addData("position Y: ", drive.localizer.getPose().position.y);
-        telemetry.addData("heading: ", Math.toDegrees(drive.localizer.getPose().heading.toDouble()));
+        RobotPose pose = robotStateProvider.getState().pose;
+        telemetry.addData("position X: ", pose.x);
+        telemetry.addData("position Y: ", pose.y);
+        telemetry.addData("heading: ", Math.toDegrees(pose.heading));
 
         telemetry.addData("Flywheel RPM ", launcher.getLowerFlywheelRpm());
         telemetry.addData("Flywheel Target ", launcher.getFlywheelTargetRpm());
@@ -360,7 +363,7 @@ public class ThunderBot2026
     private void fieldCentricDrive(double north, double east, double clockwise, double speed)
     {
 //        drive.updatePoseEstimate();
-        double heading = drive.localizer.getPose().heading.toDouble() - Math.toRadians(90);
+        double heading = robotStateProvider.getState().pose.heading - Math.toRadians(90);
         Vector2d theVector = new Vector2d(
                 north * Math.cos(-heading) - (-east) * Math.sin(-heading),
                 north * Math.sin(-heading) + (-east) * Math.cos(-heading)
@@ -373,9 +376,10 @@ public class ThunderBot2026
 
     public boolean inLaunchZone()
     {
-        double botX = drive.localizer.getPose().position.x;
-        double botY = drive.localizer.getPose().position.y;
-        double h = drive.localizer.getPose().heading.toDouble();
+        RobotPose pose = robotStateProvider.getState().pose;
+        double botX = pose.x;
+        double botY = pose.y;
+        double h = pose.heading;
 
         for (int i = 0; i < corners.length; i++)
         {
