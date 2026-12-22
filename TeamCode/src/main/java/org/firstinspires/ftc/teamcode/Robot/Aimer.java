@@ -206,102 +206,88 @@ public class Aimer implements BufferedDataLoggable
         setAimSolution( new AimSolution(this.currentAngle, 0.0, 0.0) );
         changeState(State.HOLDING);
     }
-//    private double applyHardwareConstraints(double angle)
-//    {
-//        double finalAngle = angle % 360.0;
-//        if (finalAngle < MIN_TURRET_POS)
-//        {
-//            if (finalAngle < MIN_TURRET_POS - TURRET_ANGLE_TOLERANCE) {finalAngle += 360;}
-//            else {finalAngle = MIN_TURRET_POS;}
-//        }
-//        else if (finalAngle > MAX_TURRET_POS)
-//        {
-//            if (finalAngle > MAX_TURRET_POS + TURRET_ANGLE_TOLERANCE) {finalAngle -= 360;}
-//            else {finalAngle = MAX_TURRET_POS;}
-//        }
-//        return finalAngle;
-//    }
-        private double applyHardwareConstraints(double desired)
+
+    private double applyHardwareConstraints(double desired)
+    {
+        double wrapThreshold = (TURRET_CW_LIMIT - TURRET_CCW_LIMIT)/2.0;
+        wrapThreshold = 45;
+
+        // Already inside legal region?
+        if (desired >= TURRET_CCW_LIMIT && desired <= TURRET_CW_LIMIT)
         {
-            double wrapThreshold = (TURRET_CW_LIMIT - TURRET_CCW_LIMIT)/2.0;
-            wrapThreshold = 45;
+            return desired;
+        }
 
-            // Already inside legal region?
-            if (desired >= TURRET_CCW_LIMIT && desired <= TURRET_CW_LIMIT)
+        // Sitting at CCW stop?
+        if (currentAngle <= TURRET_CCW_LIMIT + TURRET_ANGLE_TOLERANCE)
+        {
+            if (desired < TURRET_CCW_LIMIT - wrapThreshold)
             {
-                return desired;
+                return desired + 360;
             }
+            return TURRET_CCW_LIMIT;
+        }
 
-            // Sitting at CCW stop?
-            if (currentAngle <= TURRET_CCW_LIMIT + TURRET_ANGLE_TOLERANCE)
+        // Sitting at CW stop?
+        if (currentAngle >= TURRET_CW_LIMIT - TURRET_ANGLE_TOLERANCE)
+        {
+            if (desired > TURRET_CW_LIMIT + wrapThreshold)
             {
-                if (desired < TURRET_CCW_LIMIT - wrapThreshold)
-                {
-                    return desired + 360;
-                }
-                return TURRET_CCW_LIMIT;
+                return desired - 360;
             }
+            return TURRET_CW_LIMIT;
+        }
 
-            // Sitting at CW stop?
-            if (currentAngle >= TURRET_CW_LIMIT - TURRET_ANGLE_TOLERANCE)
+        // Otherwise use nearest legal equivalent
+        double best = Double.NaN;
+        double bestError = Double.POSITIVE_INFINITY;
+
+        for (int k=-2;k<=2;k++)
+        {
+            double candidate = desired + 360*k;
+
+            if (candidate >= TURRET_CCW_LIMIT && candidate <= TURRET_CW_LIMIT)
             {
-                if (desired > TURRET_CW_LIMIT + wrapThreshold)
+                double err = Math.abs(candidate-currentAngle);
+
+                if (err < bestError)
                 {
-                    return desired - 360;
+                    bestError = err;
+                    best = candidate;
                 }
+            }
+        }
+        if (Double.isNaN(best))
+        {
+            // crossed far enough past CCW stop to wrap
+            if (desired < TURRET_CCW_LIMIT - wrapThreshold)
+            {
                 return TURRET_CW_LIMIT;
             }
 
-            // Otherwise use nearest legal equivalent
-            double best = Double.NaN;
-            double bestError = Double.POSITIVE_INFINITY;
-
-            for (int k=-2;k<=2;k++)
+            // merely exceeded CCW stop
+            if (desired < TURRET_CCW_LIMIT)
             {
-                double candidate = desired + 360*k;
-
-                if (candidate >= TURRET_CCW_LIMIT && candidate <= TURRET_CW_LIMIT)
-                {
-                    double err = Math.abs(candidate-currentAngle);
-
-                    if (err < bestError)
-                    {
-                        bestError = err;
-                        best = candidate;
-                    }
-                }
+                return TURRET_CCW_LIMIT;
             }
-            if (Double.isNaN(best))
+
+            // crossed far enough past CW stop to wrap
+            if (desired > TURRET_CW_LIMIT + wrapThreshold)
             {
-                // crossed far enough past CCW stop to wrap
-                if (desired < TURRET_CCW_LIMIT - wrapThreshold)
-                {
-                    return TURRET_CW_LIMIT;
-                }
-
-                // merely exceeded CCW stop
-                if (desired < TURRET_CCW_LIMIT)
-                {
-                    return TURRET_CCW_LIMIT;
-                }
-
-                // crossed far enough past CW stop to wrap
-                if (desired > TURRET_CW_LIMIT + wrapThreshold)
-                {
-                    return TURRET_CCW_LIMIT;
-                }
-
-                // merely exceeded CW stop
-                if (desired > TURRET_CW_LIMIT)
-                {
-                    return TURRET_CW_LIMIT;
-                }
-
-                // should never happen, but NEVER return NaN
-                return currentAngle;
+                return TURRET_CCW_LIMIT;
             }
-            return best;
+
+            // merely exceeded CW stop
+            if (desired > TURRET_CW_LIMIT)
+            {
+                return TURRET_CW_LIMIT;
+            }
+
+            // should never happen, but NEVER return NaN
+            return currentAngle;
         }
+        return best;
+    }
 
     private void updateCurrentPosition()
     {

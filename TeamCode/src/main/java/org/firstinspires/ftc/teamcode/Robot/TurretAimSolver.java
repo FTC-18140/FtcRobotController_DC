@@ -25,8 +25,8 @@ public class TurretAimSolver implements BufferedDataLoggable
     public static double TURRET_OFFSET_Y = -3.04528;
     private double currentTurretAngle = 0.0;
     private AimSolution solution = null;
-    private Vector2 trueTargetVector = null;
-    private double distance = 0.0;
+    private Vector2 autoAimVector = null;
+    private double autoAimDistance = 0.0;
     public static double LOOKAHEAD = 0.15;
     private BufferedDataLogger.Field robotXLog;
     private BufferedDataLogger.Field robotYLog;
@@ -60,9 +60,9 @@ public class TurretAimSolver implements BufferedDataLoggable
         robotVxLog = logger.registerField("aim_robot_vx_in_s");
         robotVyLog = logger.registerField("aim_robot_vy_in_s");
         robotOmegaLog = logger.registerField("aim_robot_omega_rad_s");
-        targetVectorXLog = logger.registerField("aim_target_vector_x_in");
-        targetVectorYLog = logger.registerField("aim_target_vector_y_in");
-        distanceLog = logger.registerField("aim_distance_in");
+        targetVectorXLog = logger.registerField("aim_predicted_vector_x_in");
+        targetVectorYLog = logger.registerField("aim_predicted_vector_y_in");
+        distanceLog = logger.registerField("aim_predicted_distance_in");
         currentTurretAngleLog = logger.registerField("aim_current_turret_angle_deg");
         lookaheadLog = logger.registerField("aim_lookahead_s");
     }
@@ -76,9 +76,9 @@ public class TurretAimSolver implements BufferedDataLoggable
         logger.set(robotVxLog, currentOdoVelocity.vx);
         logger.set(robotVyLog, currentOdoVelocity.vy);
         logger.set(robotOmegaLog, currentOdoVelocity.angular);
-        logger.set(targetVectorXLog, trueTargetVector == null ? Double.NaN : trueTargetVector.x);
-        logger.set(targetVectorYLog, trueTargetVector == null ? Double.NaN : trueTargetVector.y);
-        logger.set(distanceLog, distance);
+        logger.set(targetVectorXLog, autoAimVector == null ? Double.NaN : autoAimVector.x);
+        logger.set(targetVectorYLog, autoAimVector == null ? Double.NaN : autoAimVector.y);
+        logger.set(distanceLog, autoAimDistance);
         logger.set(currentTurretAngleLog, currentTurretAngle);
         logger.set(lookaheadLog, LOOKAHEAD);
     }
@@ -114,8 +114,15 @@ public class TurretAimSolver implements BufferedDataLoggable
 
         RobotPose futurePose = getFuturePosition(LOOKAHEAD); // where will I be located in the future ?
         double futureDesiredAngle = getAutoAimAngle(futurePose); // what will I need to aim at from this future position ?
-        double desiredAngularVelocity = (futureDesiredAngle - currentDesiredAngle ) / LOOKAHEAD; // how much is my desired aim drifting over time ?
-        solution = new AimSolution( currentDesiredAngle, desiredAngularVelocity, distance);
+        double angleDiff = futureDesiredAngle - currentDesiredAngle;
+
+        // Check for wraparound on the two angles calculated
+        double angleError = Math.toDegrees( Math.atan2( Math.sin(Math.toRadians(angleDiff)),
+                                                        Math.cos(Math.toRadians(angleDiff))
+                                                       )
+                                          );
+        double desiredAngularVelocity = angleError / LOOKAHEAD; // how much is my desired aim drifting over time ?
+        solution = new AimSolution( currentDesiredAngle, desiredAngularVelocity, autoAimDistance);
 
         if (DEBUG_TURRET)
         {
@@ -142,12 +149,11 @@ public class TurretAimSolver implements BufferedDataLoggable
         if (targetPos != null)
         {
             // Vector from Turret offset pos to Goal
-            trueTargetVector = targetPos.minus(new Vector2(thePose.x, thePose.y).plus(getTurretOffsetPosInRobotSpace()));
-            distance = trueTargetVector.norm();
-
+            autoAimVector = targetPos.minus(new Vector2(thePose.x, thePose.y).plus(getTurretOffsetPosInRobotSpace(thePose.heading)));
+            autoAimDistance = autoAimVector.norm();
 
             // Calculate the absolute field-centric angle to the goal (Radians)
-            double fieldAngleToGoal = Math.atan2(trueTargetVector.y, trueTargetVector.x);
+            double fieldAngleToGoal = Math.atan2(autoAimVector.y, autoAimVector.x);
 
             // HANDLE IMU WRAPPING:
             // We turn the raw angle into a Rotation2d and subtract our robot heading.
@@ -157,19 +163,6 @@ public class TurretAimSolver implements BufferedDataLoggable
 
             // Convert result to Degrees for the Turret Subsystem. Negative because turret rotation is reversed.
             targetTurretAngle = -Math.toDegrees(relativeAngleRad);
-
-            // --- NORMALIZATION LOGIC ---
-            // Adjust the calculated target angle to be within the continuous range of the turret
-            // and closest to its current position, to avoid unnecessary 360-degree rotations.
-
-//            while (180.0 < targetTurretAngle - currentTurretAngle)
-//            {
-//                targetTurretAngle -= 360.0;
-//            }
-//            while (-180.0 >= targetTurretAngle - currentTurretAngle)
-//            {
-//                targetTurretAngle += 360.0;
-//            }
         }
         else
         {
@@ -197,12 +190,12 @@ public class TurretAimSolver implements BufferedDataLoggable
     // Then, update your logic that calls this (likely in your update loop)
 
 
-    private Vector2 getTurretOffsetPosInRobotSpace()
+    private Vector2 getTurretOffsetPosInRobotSpace(double heading)
     {
-        double robotHeading = currentOdoPose.heading;
+//        double robotHeading = currentOdoPose.heading;
         return new Vector2(
-                TURRET_OFFSET_Y * Math.sin(-robotHeading) + (TURRET_OFFSET_X) * Math.cos(-robotHeading),
-                TURRET_OFFSET_Y * Math.cos(-robotHeading) - (TURRET_OFFSET_X) * Math.sin(-robotHeading)
+                TURRET_OFFSET_Y * Math.sin(-heading) + (TURRET_OFFSET_X) * Math.cos(-heading),
+                TURRET_OFFSET_Y * Math.cos(-heading) - (TURRET_OFFSET_X) * Math.sin(-heading)
         );
     }
 
