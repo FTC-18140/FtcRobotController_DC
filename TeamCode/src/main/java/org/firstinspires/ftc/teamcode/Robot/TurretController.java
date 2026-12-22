@@ -70,6 +70,7 @@ public class TurretController implements BufferedDataLoggable
             case HOLD:
                 if ( enter )
                 {
+                    solver.update(pose,vel, aimer.getCurrentAngle());
                     aimer.holdAtCurrentPosition();
                     enter = false;
                 }
