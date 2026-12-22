@@ -48,7 +48,7 @@ public class Teleop_Debug extends OpMode
                 driverStationAndPanels,
                 FtcDashboard.getInstance().getTelemetry()
         );
-//        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         Pose2d pose = new Pose2d(0, 0, 0);
         robot.init(hardwareMap, telemetry, pose);

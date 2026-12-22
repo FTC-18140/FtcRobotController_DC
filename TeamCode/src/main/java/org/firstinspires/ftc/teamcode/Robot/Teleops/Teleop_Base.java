@@ -4,12 +4,12 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
-import com.bylazar.telemetry.JoinedTelemetry;
+//import com.bylazar.telemetry.JoinedTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.robotcore.external.Telemetry;
+//import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Robot.ThunderBot2026;
 import org.firstinspires.ftc.teamcode.Robot.TransferFacade;
 import org.firstinspires.ftc.teamcode.Utilities.RobotDataCapture;
@@ -47,12 +47,12 @@ public abstract class Teleop_Base extends OpMode
     @Override
     public void init()
     {
-        Telemetry driverStationAndPanels = new JoinedTelemetry(telemetry);
-        telemetry = new MultipleTelemetry(
-                driverStationAndPanels,
-                FtcDashboard.getInstance().getTelemetry()
-        );
-//        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+//        Telemetry driverStationAndPanels = new JoinedTelemetry(telemetry);
+//        telemetry = new MultipleTelemetry(
+//                driverStationAndPanels,
+//                FtcDashboard.getInstance().getTelemetry()
+//        );
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         robot.init(hardwareMap, telemetry, null);
         dataCapture = new RobotDataCapture(robot, telemetry);

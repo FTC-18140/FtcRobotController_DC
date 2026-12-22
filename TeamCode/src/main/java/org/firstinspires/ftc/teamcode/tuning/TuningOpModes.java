@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 
 import com.acmerobotics.dashboard.FtcDashboard;
@@ -40,6 +42,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpModeRegistrar;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
+import org.firstinspires.ftc.ftccommon.external.OnCreate;
 import org.firstinspires.ftc.robotcore.internal.opmode.OpModeMeta;
 import org.firstinspires.ftc.teamcode.Robot.Drives.MecanumDrive;
 import org.firstinspires.ftc.teamcode.Robot.Localizers.OTOSLocalizer;
@@ -308,7 +311,30 @@ public final class TuningOpModes {
         manager.register(metaForClass(OTOSHeadingOffsetTuner.class), new OTOSHeadingOffsetTuner(dvf));
         manager.register(metaForClass(OTOSPositionOffsetTuner.class), new OTOSPositionOffsetTuner(dvf));
 
-        FtcDashboard.getInstance().withConfigRoot(configRoot -> {
+    }
+
+    /**
+     * Sinister runs @OpModeRegistrar methods before dispatching @OnCreate hooks.
+     * Therefore, do not access the FTC Dashboard singleton from register().
+     *
+     * Ensure Dashboard is initialized before adding the Road Runner tuning
+     * configuration variables. FtcDashboard.start() is idempotent: its own
+     * @OnCreate callback can safely run afterward because it checks instance.
+     */
+    @OnCreate
+    public static void initializeDashboard(Context context) {
+        if (FtcDashboard.getInstance() == null) {
+            FtcDashboard.start(context);
+        }
+
+        FtcDashboard dashboard = FtcDashboard.getInstance();
+        if (dashboard == null) {
+            throw new IllegalStateException(
+                    "FTC Dashboard failed to initialize before Road Runner tuning configuration"
+            );
+        }
+
+        dashboard.withConfigRoot(configRoot -> {
             for (Class<?> c : Arrays.asList(
                     AngularRampLogger.class,
                     ForwardRampLogger.class,
