@@ -30,7 +30,7 @@ public class Aimer implements BufferedDataLoggable
     private double currentAngle = 0.0;
     private double startingAngle = 0.0;
     private double targetAngle = 0.0;
-    private Aimer.State currentState = Aimer.State.HOLDING;
+    private Aimer.State currentState = State.SEEKING_ANGLE;
     private boolean enter = true;
     private AimSolution solution = new AimSolution(0.0, 0.0);
     private double wrapTargetAngle = 0.0;
@@ -156,16 +156,17 @@ public class Aimer implements BufferedDataLoggable
                 {
                     enter = false;
                 }
+                
                 lastFeedforwardOutput = 0;
                 turretAimPID.setPID(P, I, D);
                 lastPidOutput = turretAimPID.calculate(currentAngle, targetAngle);
                 power = lastPidOutput + lastFeedforwardOutput;
+                setHardwarePower(power);
+
                 if (!isAtTarget())
                 {
-                    // Arm the startup limit before the first nonzero seek command is sent.
                     changeState(State.SEEKING_ANGLE);
                 }
-                setHardwarePower(power);
                 break;
             case SEEKING_ANGLE:
                 if (enter)
