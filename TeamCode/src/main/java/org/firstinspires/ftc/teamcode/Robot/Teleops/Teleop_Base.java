@@ -38,6 +38,7 @@ public abstract class Teleop_Base extends OpMode
 
     private RobotDataCapture dataCapture;
     private boolean launchDone = true;
+    private boolean intakeRunning = false;
 
 
     /**
@@ -116,9 +117,8 @@ public abstract class Teleop_Base extends OpMode
          * -----------------------|---------------------|---------------------------------------
          * Reset Pose             | D-Pad Up            | Resets field-centric heading/position
          * -----------------------|---------------------|---------------------------------------
-         * Intake Start           | Button X            | Activates intake (shared with GP2)
-         * Intake Stop            | Button B            | Stops intake (shared with GP2)
-         * Intake Reverse (Spit)  | Button A            | Reverses intake (shared with GP2)
+         * Intake Controls        | Buttons X, A        | Shared with GP1 (Toggle, Spit)
+         * Data Logging           | Button B            | Gamepad 2: Start/Pause/Resume
          * --------------------------------------------------------------------------------------
          */
 
@@ -139,7 +139,7 @@ public abstract class Teleop_Base extends OpMode
          * Cycle Indexer          | D-Pad Left/Right    | Manually moves turnstile slots
          * Home Indexer           | Left Stick Button   | Adjusts indexer to home position
          * -----------------------|---------------------|---------------------------------------
-         * Intake Controls        | Buttons X, B, A     | Shared with GP1 (Start, Stop, Spit)
+         * Intake Controls        | Buttons X, A        | Shared with GP1 (Toggle, Spit)
          * --------------------------------------------------------------------------------------
          */
 
@@ -148,6 +148,11 @@ public abstract class Teleop_Base extends OpMode
         robot.update();
         theGamepad1.update();
         theGamepad2.update();
+
+        if (theGamepad2.getButtonPressed(TBDGamepad.Button.B))
+        {
+            dataCapture.toggle();
+        }
 
         // --- 2. DRIVER NOTIFICATIONS (END-GAME) ---
         // Pulse controllers during the last 30 seconds of the match to alert drivers
@@ -194,16 +199,22 @@ public abstract class Teleop_Base extends OpMode
 
         // --- 4. INTAKE CONTROLS (SHARED) ---
         // Both Driver and Operator can control the intake
-        if (theGamepad2.getButton(TBDGamepad.Button.X) || theGamepad1.getButton(TBDGamepad.Button.X))
+        if (theGamepad2.getButtonPressed(TBDGamepad.Button.X)
+                || theGamepad1.getButtonPressed(TBDGamepad.Button.X))
         {
-            robot.intakeStart();
-        }
-        else if (theGamepad2.getButton(TBDGamepad.Button.B) || theGamepad1.getButton(TBDGamepad.Button.B))
-        {
-            robot.intakeStop();
+            intakeRunning = !intakeRunning;
+            if (intakeRunning)
+            {
+                robot.intakeStart();
+            }
+            else
+            {
+                robot.intakeStop();
+            }
         }
         else if (theGamepad2.getButton(TBDGamepad.Button.A) || theGamepad1.getButton(TBDGamepad.Button.A))
         {
+            intakeRunning = false;
             robot.intake.spit();
         }
 
@@ -304,10 +315,6 @@ public abstract class Teleop_Base extends OpMode
         {
             launchDone = true;
         }
-
-        dataCapture.update(
-                theGamepad2.getTriggerBoolean(TBDGamepad.Trigger.LEFT_TRIGGER),
-                shotFinished);
 
         // --- 7. FINAL UPDATES & TELEMETRY ---
 //        robot.drive.localizer.update();

@@ -166,6 +166,12 @@ public class ThunderBot2026
         dataLogger.stop();
     }
 
+    /** Resume a paused capture while preserving its existing samples. */
+    public void resumeDataCapture()
+    {
+        dataLogger.resume();
+    }
+
     /** Save a stopped capture under /FIRST/DataLogger without overwriting a prior file. */
     public File saveDataCapture(String fileName) throws IOException
     {

@@ -33,6 +33,7 @@ public final class BufferedDataLogger {
     private int size;
     private long overwrittenSamples;
     private long startTimeNanos;
+    private long pausedAtNanos;
     private long pendingElapsedNanos;
     private boolean recording;
     private boolean sampleOpen;
@@ -99,13 +100,26 @@ public final class BufferedDataLogger {
         size = 0;
         overwrittenSamples = 0;
         startTimeNanos = System.nanoTime();
+        pausedAtNanos = 0;
         recording = true;
     }
 
     /** Stop capture. Buffered samples remain available for writing. */
     public void stop() {
+        if (recording) {
+            pausedAtNanos = System.nanoTime();
+        }
         recording = false;
         sampleOpen = false;
+    }
+
+    /** Resume a paused capture without clearing samples or excluding pause time. */
+    public void resume() {
+        if (!schemaLocked || pausedAtNanos == 0) {
+            throw new IllegalStateException("No paused capture to resume");
+        }
+        pausedAtNanos = 0;
+        recording = true;
     }
 
     /**
