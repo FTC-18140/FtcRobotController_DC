@@ -65,6 +65,8 @@ public class Aimer implements BufferedDataLoggable
     public static double TURRET_CW_LIMIT = 270 + TURRET_CCW_LIMIT;
     public static double KV_ROT = 0.004;
     public static double WRAP_VELOCITY = 90.0;
+    public static double MAX_WRAPPING_TIME_SECONDS = 0.75; // Timeout after 750ms
+    private long wrappingStartTimeNanos = 0L;
 
     public enum State
     {STOP, HOLDING, SEEKING_ANGLE, MANUAL_CONTROL, WRAPPING}
@@ -156,7 +158,7 @@ public class Aimer implements BufferedDataLoggable
                 {
                     enter = false;
                 }
-                
+
                 lastFeedforwardOutput = 0;
                 turretAimPID.setPID(P, I, D);
                 lastPidOutput = turretAimPID.calculate(currentAngle, targetAngle);
@@ -210,8 +212,17 @@ public class Aimer implements BufferedDataLoggable
                 if (enter)
                 {
                     targetAngle = wrapTargetAngle;
+                    wrappingStartTimeNanos = System.nanoTime(); // Record start time
                     enter = false;
                 }
+                // Safety timeout check: if stuck for too long, abort wrapping
+                double wrappingElapsed = (System.nanoTime() - wrappingStartTimeNanos) / 1_000_000_000.0;
+                if (wrappingElapsed > MAX_WRAPPING_TIME_SECONDS)
+                {
+                    changeState(State.SEEKING_ANGLE);
+                    break;
+                }
+
                 double wrapFeedforwardVelocity = Math.copySign(WRAP_VELOCITY, wrapTargetAngle - currentAngle);
                 lastFeedforwardOutput = KV_ROT * wrapFeedforwardVelocity;
                 turretAimPID.setPID(P, I, D);
