@@ -185,10 +185,10 @@ public class Aimer implements BufferedDataLoggable
                 lastPidOutput = turretAimPID.calculate(currentAngle, targetAngle);
                 power = lastPidOutput + lastFeedforwardOutput;
                 setHardwarePower(power);
-                if (isAtTarget())
-                {
-                    changeState(State.HOLDING);
-                }
+//                if (isAtTarget())
+//                {
+//                    changeState(State.HOLDING);
+//                }
                 break;
             case MANUAL_CONTROL:
                 if (enter)
@@ -329,7 +329,16 @@ public class Aimer implements BufferedDataLoggable
                 }
             }
         }
-        return Double.isNaN(best) ? Range.clip(desired, TURRET_CCW_LIMIT, TURRET_CW_LIMIT) : best;
+        if (!Double.isNaN(best))
+        {
+            return best;
+        }
+
+        // If no equivalent angle is strictly inside the legal range, preserve
+        // the nearest 360-degree representation before clipping to a hard stop.
+        double nearestEquivalent = desired
+                + 360.0 * Math.round((currentAngle - desired) / 360.0);
+        return Range.clip(nearestEquivalent, TURRET_CCW_LIMIT, TURRET_CW_LIMIT);
     }
     private void updateCurrentPosition()
     {
